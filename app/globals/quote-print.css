@@ -64,8 +64,9 @@
 
 /*
  * The desk the sheets lie on: the app's own page colour and padding. The
- * sheets inside are real-size A4 (277mm wide); QuoteDocument scales the stack
- * down to this box's width, as the app's fitSheetScale does to its window.
+ * sheets inside are real-size A4 (277mm wide); quote-invoice-pages.ts scales
+ * the stack down to this box's width, as the app's fitSheetScale does to its
+ * window.
  *
  * A transform, not the app's `zoom`: zoom lays the text out again at the
  * scaled size, and its rounding made a solved page measure ~8px taller than

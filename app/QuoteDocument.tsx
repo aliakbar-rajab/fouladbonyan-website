@@ -8,10 +8,8 @@ import {
   toPersianDigits,
 } from "./persian-numbers.mjs";
 import {
-  buildFallbackPage,
-  buildInvoicePages,
-  preparePrinting,
-  SHEET_WIDTH_PX,
+  mountInvoicePreview,
+  type InvoicePreviewController,
 } from "./quote-invoice-pages";
 import {
   quoteDisclaimer,
@@ -410,18 +408,6 @@ function ContinuationHead({ quote }: { quote: GeneratedQuote }) {
   );
 }
 
-/** Resolves once the sheet's face and the logo are ready to be measured. */
-async function sheetAssetsReady(root: HTMLElement) {
-  await Promise.all([
-    document.fonts?.load('400 12px "Vazirmatn"'),
-    document.fonts?.load('800 12px "Vazirmatn"'),
-    ...Array.from(root.querySelectorAll("img")).map((image) =>
-      image.decode().catch(() => undefined),
-    ),
-  ]);
-  await document.fonts?.ready;
-}
-
 export function QuoteDocument({
   quote,
   preparedText,
@@ -440,6 +426,7 @@ export function QuoteDocument({
   const sheetRef = useRef<HTMLDivElement>(null);
   const continuationRef = useRef<HTMLDivElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
+  const previewControllerRef = useRef<InvoicePreviewController | null>(null);
 
   // The document replaces the submit button as the form's result, so move the
   // reader there once it exists.
@@ -447,51 +434,28 @@ export function QuoteDocument({
     actionsRef.current?.focus();
   }, []);
 
-  useEffect(() => {
-    const pages = pagesRef.current;
-    if (!pages) return;
-    return preparePrinting(pages);
-  }, []);
-
-  // Real-size A4 sheets, scaled down to the width they are given -- the app's
-  // fitSheetScale. The frame takes the scaled height; see .inv-pages-frame.
   useLayoutEffect(() => {
     const frame = frameRef.current;
     const pages = pagesRef.current;
-    if (!frame || !pages) return;
-    const fit = () => {
-      // The exact width, rounded down: clientWidth rounds a fractional frame
-      // up, and the sheet's edge then gets clipped by a pixel.
-      const width = frame.getBoundingClientRect().width;
-      const scale = Math.min(1, Math.floor((width / SHEET_WIDTH_PX) * 1e4) / 1e4);
-      pages.style.setProperty("--inv-scale", String(scale));
-      frame.style.height = `${Math.ceil(pages.offsetHeight * scale)}px`;
+    const mount = mountRef.current;
+    if (!frame || !pages || !mount) return;
+    const controller = mountInvoicePreview({ frame, pages, mount });
+    previewControllerRef.current = controller;
+    return () => {
+      previewControllerRef.current = null;
+      controller.dispose();
     };
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(frame);
-    observer.observe(pages);
-    return () => observer.disconnect();
   }, []);
 
   useLayoutEffect(() => {
     const sheet = sheetRef.current?.firstElementChild;
     const continuationHead = continuationRef.current?.firstElementChild;
-    const mount = mountRef.current;
-    const pages = pagesRef.current;
     if (!(sheet instanceof HTMLElement) || !(continuationHead instanceof HTMLElement)) return;
-    if (!mount || !pages) return;
-
-    let cancelled = false;
-    void (async () => {
-      await sheetAssetsReady(sheet);
-      if (cancelled) return;
-      const sources = { sheet, continuationHead, mount, number: quote.number };
-      pages.replaceChildren(...(buildInvoicePages(sources) ?? [buildFallbackPage(sources)]));
-    })();
-    return () => {
-      cancelled = true;
-    };
+    void previewControllerRef.current?.render({
+      sheet,
+      continuationHead,
+      number: quote.number,
+    });
   }, [quote]);
 
   return (
