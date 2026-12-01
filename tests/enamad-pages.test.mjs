@@ -10,16 +10,10 @@ import {
 } from "../app/form-validation.ts";
 import { infoPageDefinitions } from "../app/info-page-data.ts";
 import { loadAllGroupCatalogs } from "../app/catalog-reader.ts";
-import { createQuoteEvaluator } from "../app/quote/evaluator.ts";
-import { extractQuotePricingBaselines } from "../app/quote/pricing-source.ts";
+import { createQuoteRequest } from "../app/quote-request.ts";
 
-/*
- * The form reaches pricing only through estimateItems, so the tests do too.
- * evaluateItem/evaluateItems/getPieceOptions/requiresRebarDiameter were four
- * public members that forwarded here; the estimate is a superset of what they
- * each returned.
- */
-const evaluateItem = (evaluator, item) => evaluator.estimateItems([item]).items[0];
+const evaluateItem = (quoteRequest, item) =>
+  quoteRequest.estimateItems([item]).items[0];
 
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
@@ -126,33 +120,63 @@ test("homepage navigation reaches the quote form directly", async () => {
 });
 
 test("quote estimates reuse site price data and calculate weight-based totals", async () => {
-  const estimate = {
-    product: "میلگرد",
-    unitPriceTomanPerKg: 67_293,
-  };
-  const estimates = { میلگرد: estimate };
-  const mockEvaluator = createQuoteEvaluator(estimates);
+  const mockCatalog = [
+    {
+      id: "rebar",
+      label: "میلگرد",
+      initialCategoryId: "ribbed",
+      fetchedAt: "2026-08-29T00:00:00.000Z",
+      sourceName: "تست",
+      sourceHome: "https://example.test",
+      taxRate: 0.1,
+      categories: [
+        {
+          id: "ribbed",
+          label: "میلگرد آجدار",
+          groupingLabel: "کارخانه",
+          specificationLabel: "سایز",
+          sourceTitle: "میلگرد آجدار",
+          sourceUrl: "https://example.test",
+          summary: { date: "", min: 0, max: 0, average: 0, percent: 0, status: "same" },
+          filters: { sizes: [], factories: [] },
+          factories: [
+            {
+              name: "کارخانه نمونه",
+              updatedAt: 0,
+              updatedDate: "",
+              rows: [{ id: 1, unit: "کیلوگرم", price: 67_293, size: "16", title: "میلگرد ۱۶" }],
+            },
+          ],
+        },
+      ],
+    },
+  ];
+  const mockQuote = createQuoteRequest(mockCatalog);
 
-  const tonneItem = evaluateItem(mockEvaluator, 
-    { product: "میلگرد", quantity: "1", unit: "تن" },
-  );
+  const tonneItem = evaluateItem(mockQuote, {
+    product: "میلگرد",
+    quantity: "1",
+    unit: "تن",
+  });
   assert.equal(tonneItem.approximateTotalToman, 67_293_000);
 
-  const kgItem = evaluateItem(mockEvaluator, 
-    { product: "میلگرد", quantity: "10", unit: "کیلوگرم" },
-  );
+  const kgItem = evaluateItem(mockQuote, {
+    product: "میلگرد",
+    quantity: "10",
+    unit: "کیلوگرم",
+  });
   assert.equal(kgItem.approximateTotalToman, 672_930);
 
-  const pieceItem = evaluateItem(mockEvaluator, 
-    { product: "میلگرد", quantity: "2", unit: "شاخه" },
-  );
+  const pieceItem = evaluateItem(mockQuote, {
+    product: "میلگرد",
+    quantity: "2",
+    unit: "شاخه",
+  });
   assert.equal(pieceItem.approximateTotalToman, null);
 
-  const evaluator = createQuoteEvaluator(
-    extractQuotePricingBaselines(await loadAllGroupCatalogs()),
-  );
+  const quoteRequest = createQuoteRequest(await loadAllGroupCatalogs());
   for (const product of ["میلگرد", "تیرآهن", "هاش", "ورق فولادی"]) {
-    const evaluated = evaluateItem(evaluator, { product, quantity: "1", unit: "تن" });
+    const evaluated = evaluateItem(quoteRequest, { product, quantity: "1", unit: "تن" });
     assert.ok(evaluated.approximateTotalToman !== null && evaluated.approximateTotalToman > 0);
   }
 });

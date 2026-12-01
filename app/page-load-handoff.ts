@@ -18,7 +18,7 @@
  * writes immediately.
  */
 import type { ProductGroupId } from "./category-meta";
-import { isQuoteProduct, type QuoteProductName } from "./quote/products";
+import { isQuoteProduct, type QuoteProductName } from "./quote-request";
 
 export const QUOTE_HANDOFF_KEY = "bonyan-foulad-daria-quote-handoff-v1";
 export const CATALOG_FILTER_HANDOFF_KEY =

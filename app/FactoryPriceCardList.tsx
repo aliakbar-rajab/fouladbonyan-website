@@ -22,7 +22,7 @@ import {
   type QuoteHandoff,
 } from "./page-load-handoff";
 import { ChevronDownIcon } from "./icons";
-import { quoteProductForCategory } from "./quote/products";
+import { quoteProductForCategory } from "./quote-request";
 import { QUOTE_FORM_HREF } from "./site-route";
 
 /*

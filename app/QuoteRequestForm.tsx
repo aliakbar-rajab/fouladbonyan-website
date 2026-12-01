@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { createRetryableLoader, loadAllGroupCatalogs } from "./catalog-reader";
 import { CloseIcon, PhoneIcon } from "./icons";
 import { siteConfig } from "./site-config";
 import { formatPersianNumber } from "./persian-numbers.mjs";
@@ -7,26 +8,29 @@ import {
   focusFirstError,
   setFieldError,
 } from "./form-validation";
+import { takeQuoteHandoff } from "./page-load-handoff";
 import {
-  formatToman,
-} from "./quote/calculation";
-import {
+  createQuoteRequest,
+  isQuoteProduct,
   isQuoteUnit,
   quoteDisclaimer,
+  quoteProductNames,
   type GeneratedQuote,
+  type QuoteRequest,
   type RawQuoteItem,
-} from "./quote-types";
-import { isQuoteProduct, quoteProductNames } from "./quote/products";
-import { takeQuoteHandoff } from "./page-load-handoff";
-import { validateQuoteField } from "./quote/validation";
-import type { QuoteItemEstimate } from "./quote/evaluator";
+} from "./quote-request";
 import { QuoteDocument } from "./QuoteDocument";
-import { takeQuoteNumber } from "./quote/document-number";
 import { ErrorMessage } from "./request-form-shared";
+import { useCatalogData } from "./use-catalog-data";
 import { usePreparedRequest } from "./use-prepared-request";
-import { useQuoteRequestEstimate } from "./use-quote-request-estimate";
 
 const MAX_QUOTE_ITEMS = 100;
+
+const loadQuoteRequest = createRetryableLoader<QuoteRequest>(async () =>
+  createQuoteRequest(await loadAllGroupCatalogs()),
+);
+
+const emptyQuoteRequest = createQuoteRequest();
 
 const createQuoteItem = (id: number): RawQuoteItem => ({
   id,
@@ -37,56 +41,6 @@ const createQuoteItem = (id: number): RawQuoteItem => ({
   rebarDiameterMm: "",
   pieceOptionKey: "",
 });
-
-/**
- * What a line shows in its estimate column, and the one-line nudge under it
- * when the visitor still owes a field before it can be priced. Nothing is said
- * while a row is simply unfinished: an empty row reads "—", not a sentence.
- */
-type LineEstimate =
-  | { kind: "loading" }
-  | { kind: "none"; hint?: string }
-  | { kind: "priced"; total: number; rate?: string };
-
-function lineEstimate(
-  priced: QuoteItemEstimate,
-  loading: boolean,
-  loadError: boolean,
-): LineEstimate {
-  const { product, quantity, unit, approximateTotalToman, pieceOption } = priced;
-  const byPiece = priced.isPieceUnit;
-
-  if (loading) return { kind: "loading" };
-  if (loadError || !product) return { kind: "none" };
-  if (byPiece && priced.requiresRebarDiameter && !priced.rebarDiameterMm) {
-    return {
-      kind: "none",
-      hint: `برای محاسبه قیمت بر اساس ${unit}، قطر میلگرد را وارد کنید.`,
-    };
-  }
-  // `pieceOption` is resolved *from* `pieceOptionKey`, so the list is what says
-  // whether a pick is still owed -- testing `pieceOption` never fires.
-  if (byPiece && priced.pieceOptions.length > 0 && !priced.pieceOptionKey) {
-    return {
-      kind: "none",
-      hint: "برای محاسبه قیمت، آیتم دقیق را از فهرست قیمت سایت انتخاب کنید.",
-    };
-  }
-  if (!quantity.trim()) return { kind: "none" };
-  if (approximateTotalToman === null) {
-    return {
-      kind: "none",
-      hint: "برای مشاهده برآورد، مقدار معتبر بزرگ‌تر از صفر وارد کنید.",
-    };
-  }
-
-  const rate = pieceOption
-    ? `هر ${pieceOption.unit} ${formatToman(pieceOption.priceToman)}`
-    : priced.unitPriceTomanPerKg
-      ? `هر کیلوگرم ${formatToman(priced.unitPriceTomanPerKg)}`
-      : undefined;
-  return { kind: "priced", total: approximateTotalToman, rate };
-}
 
 function Amount({ value }: { value: number }) {
   return (
@@ -107,11 +61,10 @@ export function QuoteRequestForm() {
   );
   const nextItemId = useRef(2);
   const prepared = usePreparedRequest();
-  const {
-    evaluator,
-    isLoading: isPriceLoading,
-    loadError: priceLoadError,
-  } = useQuoteRequestEstimate();
+  const catalogState = useCatalogData(loadQuoteRequest, "quote");
+  const pricingStatus = catalogState.status;
+  const quoteRequest =
+    catalogState.status === "ready" ? catalogState.data : emptyQuoteRequest;
 
   useEffect(() => {
     const prefill = takeQuoteHandoff();
@@ -122,11 +75,10 @@ export function QuoteRequestForm() {
         const first = current[0];
         if (!first || first.product || first.dimensions) return current;
         return [
-          {
-            ...first,
+          emptyQuoteRequest.patchItem(first, {
             product: prefill.product,
             dimensions: prefill.dimensions,
-          },
+          }),
           ...current.slice(1),
         ];
       });
@@ -155,13 +107,13 @@ export function QuoteRequestForm() {
     const isCheckbox =
       element instanceof HTMLInputElement && element.type === "checkbox";
     const fieldValue = isCheckbox ? element.checked : value;
-    const errorMsg = validateQuoteField(name, fieldValue);
+    const errorMsg = quoteRequest.validateField(name, fieldValue);
     setFieldError(setErrors, name, errorMsg);
   };
 
   const { items: pricedItems, totals } = useMemo(
-    () => evaluator.estimateItems(items),
-    [items, evaluator],
+    () => quoteRequest.estimateItems(items, pricingStatus),
+    [items, quoteRequest, pricingStatus],
   );
 
   const clearDraft = () => {
@@ -173,10 +125,7 @@ export function QuoteRequestForm() {
     const index = items.findIndex((item) => item.id === itemId);
     if (index === -1) return;
 
-    // Patched through the evaluator, which reconciles the fields pricing couples
-    // together -- a product that cannot be sold by the piece takes the item's
-    // شاخه unit down with it rather than leaving it stranded.
-    const patched = evaluator.applyItemChange(items[index], patch);
+    const patched = quoteRequest.patchItem(items[index], patch);
 
     setItems(items.map((item, position) => (position === index ? patched : item)));
 
@@ -184,7 +133,9 @@ export function QuoteRequestForm() {
       setFieldError(
         setErrors,
         `itemProduct-${itemId}`,
-        validateQuoteField("product", patched.product, { itemIndex: index }),
+        quoteRequest.validateField("product", patched.product, {
+          itemIndex: index,
+        }),
       );
     }
     // A product change can move the unit, so the quantity rule it is checked
@@ -193,7 +144,8 @@ export function QuoteRequestForm() {
       setFieldError(
         setErrors,
         `itemQuantity-${itemId}`,
-        validateQuoteField("quantity", patched.quantity, {
+        quoteRequest.validateField("quantity", patched.quantity, {
+          product: patched.product,
           unit: patched.unit,
           itemIndex: index,
         }),
@@ -246,7 +198,7 @@ export function QuoteRequestForm() {
       notes: String(form.get("notes") ?? ""),
     };
 
-    const evaluation = evaluator.evaluateRequest({
+    const evaluation = quoteRequest.evaluateRequest({
       contact,
       items,
       acceptDisclaimer: form.get("acceptDisclaimer") === "on",
@@ -258,10 +210,7 @@ export function QuoteRequestForm() {
     }
 
     prepared.prepare(evaluation.message);
-    setGeneratedQuote({
-      ...evaluation.document,
-      number: takeQuoteNumber(evaluation.document.date),
-    });
+    setGeneratedQuote(evaluation.document);
   };
 
   /*
@@ -283,13 +232,14 @@ export function QuoteRequestForm() {
   }, []);
   const dockHidden = summaryInView || generatedQuote !== null;
 
-  const totalStatus = isPriceLoading
-    ? "در حال دریافت قیمت‌های سایت…"
-    : priceLoadError
-      ? "دریافت قیمت تقریبی ممکن نشد؛ برای قیمت روز با واحد فروش تماس بگیرید."
-      : totals.hasAnyPriced
-        ? `${formatPersianNumber(totals.pricedItemCount)} از ${formatPersianNumber(items.length)} کالا محاسبه شد · تقریبی و غیرقطعی`
-        : "با انتخاب کالا و واردکردن مقدار، برآورد اینجا نمایش داده می‌شود.";
+  const totalStatus =
+    pricingStatus === "loading"
+      ? "در حال دریافت قیمت‌های سایت…"
+      : pricingStatus === "error"
+        ? "دریافت قیمت تقریبی ممکن نشد؛ برای قیمت روز با واحد فروش تماس بگیرید."
+        : totals.hasAnyPriced
+          ? `${formatPersianNumber(totals.pricedItemCount)} از ${formatPersianNumber(items.length)} کالا محاسبه شد · تقریبی و غیرقطعی`
+          : "با انتخاب کالا و واردکردن مقدار، برآورد اینجا نمایش داده می‌شود.";
 
   return (
     <form
@@ -348,7 +298,7 @@ export function QuoteRequestForm() {
               const pieceOptions = priced.pieceOptions;
               const requiresRebar = priced.requiresRebarDiameter;
               const isPiece = priced.isPieceUnit;
-              const estimate = lineEstimate(priced, isPriceLoading, priceLoadError);
+              const { estimate } = priced;
               const hint = estimate.kind === "none" ? estimate.hint : undefined;
               const describedBy = [
                 errors[quantityField] ? quantityErrorId : "",
@@ -375,11 +325,7 @@ export function QuoteRequestForm() {
                       onChange={(event) => {
                         const val = event.currentTarget.value;
                         if (isQuoteProduct(val)) {
-                          updateItem(id, {
-                            product: val,
-                            rebarDiameterMm: "",
-                            pieceOptionKey: "",
-                          });
+                          updateItem(id, { product: val });
                         }
                       }}
                       aria-invalid={Boolean(errors[productField])}
@@ -441,10 +387,7 @@ export function QuoteRequestForm() {
                         onChange={(event) => {
                           const val = event.currentTarget.value;
                           if (isQuoteUnit(val)) {
-                            updateItem(id, {
-                              unit: val,
-                              pieceOptionKey: "",
-                            });
+                            updateItem(id, { unit: val });
                           }
                         }}
                       >

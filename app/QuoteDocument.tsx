@@ -17,7 +17,7 @@ import {
   quoteDisclaimer,
   type GeneratedQuote,
   type GeneratedQuoteItem,
-} from "./quote-types";
+} from "./quote-request";
 
 /*
  * The generated pre-invoice, in the standalone پیش‌فاکتور app's format.
