@@ -1,6 +1,7 @@
 import { ingestAll, CATALOG_KEY, STATUS_KEY } from "./ingest.mjs";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
+const DEPLOY_HOOK_TIMEOUT_MS = 15_000;
 
 function json(payload, init = {}) {
   return new Response(JSON.stringify(payload), {
@@ -63,6 +64,7 @@ export default {
         try {
           const deployResponse = await fetch(env.DEPLOY_HOOK_URL, {
             method: "POST",
+            signal: AbortSignal.timeout(DEPLOY_HOOK_TIMEOUT_MS),
           });
           if (!deployResponse.ok) {
             throw new Error(`Deploy hook returned HTTP ${deployResponse.status}`);

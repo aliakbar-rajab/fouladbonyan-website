@@ -1,6 +1,5 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import {
   compareNumericSizeValues,
   sortFactoryRows,
@@ -228,6 +227,10 @@ const RETRY_BASE_DELAY_MS = 800;
 const RETRY_MAX_DELAY_MS = 8_000;
 const CONCURRENT_CATEGORIES = 4;
 
+function sleep(delayMs) {
+  return new Promise((resolve) => globalThis.setTimeout(resolve, delayMs));
+}
+
 async function fetchCategoryOnce(source, fetchImpl) {
   const response = await fetchImpl(source.url, {
     headers: {
@@ -401,6 +404,12 @@ async function buildCatalogSnapshot(options = {}) {
       onWarning,
     });
 
+  if (diagnostics.freshCount === 0) {
+    throw new Error(
+      `هیچ‌یک از ${diagnostics.total} دسته قیمت از منبع دریافت نشد؛ انتشار داده‌های قدیمی متوقف شد.`,
+    );
+  }
+
   const categoriesById = new Map(
     fetched.map((category) => [category.id, category]),
   );
@@ -434,6 +443,17 @@ async function buildCatalogSnapshot(options = {}) {
  * ===========================================================================
  */
 
+function endpointUrl(endpoint, pathname) {
+  return new URL(pathname, endpoint.trim()).href;
+}
+
+async function writeFileAtomic(outputPath, content) {
+  await mkdir(dirname(outputPath), { recursive: true });
+  const temporaryPath = `${outputPath}.tmp`;
+  await writeFile(temporaryPath, content);
+  await rename(temporaryPath, outputPath);
+}
+
 /**
  * Post a fetched+validated payload set to Cloudflare Worker ingest endpoint.
  */
@@ -443,7 +463,7 @@ async function publishPayloads({
   payloads,
   fetchImpl = fetch,
 }) {
-  const response = await fetchImpl(`${endpoint}/ingest`, {
+  const response = await fetchImpl(endpointUrl(endpoint, "/ingest"), {
     method: "POST",
     headers: {
       "content-type": "application/json; charset=utf-8",
@@ -496,15 +516,18 @@ export async function pullPriceSnapshot({
   fetchImpl = fetch,
 }) {
   try {
-    const response = await fetchImpl(`${endpoint}/catalog-prices.json`, {
-      signal: AbortSignal.timeout(15_000),
-    });
+    const response = await fetchImpl(
+      endpointUrl(endpoint, "/catalog-prices.json"),
+      {
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
     const data = await response.json();
     validateCatalogSnapshot(data);
-    await writeFile(outputPath, `${JSON.stringify(data, null, 2)}\n`);
+    await writeFileAtomic(outputPath, `${JSON.stringify(data, null, 2)}\n`);
     return { ok: true, fetchedAt: data.fetchedAt };
   } catch (error) {
     return { ok: false, error: String(error?.message ?? error) };
@@ -529,10 +552,7 @@ export async function updateLocalPriceSnapshot({
     onWarning,
   });
 
-  await mkdir(dirname(outputPath), { recursive: true });
-  const temporaryPath = `${outputPath}.tmp`;
-  await writeFile(temporaryPath, `${JSON.stringify(snapshot, null, 2)}\n`);
-  await rename(temporaryPath, outputPath);
+  await writeFileAtomic(outputPath, `${JSON.stringify(snapshot, null, 2)}\n`);
 
   return { snapshot, diagnostics };
 }

@@ -119,12 +119,12 @@ test("POST /ingest with a malformed JSON body is rejected without touching KV", 
   assert.equal(env.PRICE_DATA.store.size, 0);
 });
 
-test("POST /ingest with a valid payload stores it and calls the deploy hook", async (t) => {
+test("POST /ingest with a valid payload stores it and calls the deploy hook with a timeout signal", async (t) => {
   const { snapshot, diagnostics } = buildValidPayload();
-  const calledUrls = [];
-  t.mock.method(globalThis, "fetch", async (input) => {
+  const calledHooks = [];
+  t.mock.method(globalThis, "fetch", async (input, init) => {
     const url = typeof input === "string" ? input : input.url;
-    calledUrls.push(url);
+    calledHooks.push({ url, init });
     return new Response("ok", { status: 200 });
   });
   const env = {
@@ -144,7 +144,46 @@ test("POST /ingest with a valid payload stores it and calls the deploy hook", as
 
   assert.equal(response.status, 200);
   assert.ok(env.PRICE_DATA.store.has(CATALOG_KEY));
-  assert.equal(calledUrls.includes("https://deploy.example/hook"), true);
+  assert.equal(calledHooks.length, 1);
+  assert.equal(calledHooks[0].url, "https://deploy.example/hook");
+  assert.equal(calledHooks[0].init.method, "POST");
+  assert.ok(calledHooks[0].init.signal instanceof AbortSignal);
+  assert.equal(calledHooks[0].init.signal.aborted, false);
+});
+
+test("POST /ingest marks status failed when the deploy hook times out", async (t) => {
+  const { snapshot, diagnostics } = buildValidPayload();
+  t.mock.method(globalThis, "fetch", async (_input, init) => {
+    assert.ok(init?.signal instanceof AbortSignal);
+    throw new DOMException(
+      "The operation was aborted due to timeout",
+      "TimeoutError",
+    );
+  });
+  const env = {
+    PRICE_DATA: fakeKv(),
+    INGEST_TOKEN: "secret",
+    DEPLOY_HOOK_URL: "https://deploy.example/hook",
+  };
+
+  const response = await worker.fetch(
+    new Request("https://price.example/ingest", {
+      method: "POST",
+      headers: { authorization: "Bearer secret" },
+      body: JSON.stringify({ snapshot, diagnostics }),
+    }),
+    env,
+  );
+
+  const body = await response.json();
+  const storedStatus = JSON.parse(env.PRICE_DATA.store.get(STATUS_KEY));
+  assert.equal(response.status, 502);
+  assert.equal(body.ok, false);
+  assert.equal(body.stage, "deploy-hook");
+  assert.equal(body.stored, true);
+  assert.match(body.error, /timeout/i);
+  assert.equal(storedStatus.ok, false);
+  assert.equal(storedStatus.stage, "deploy-hook");
 });
 
 test("POST /ingest reports a failed deploy hook instead of claiming the refresh succeeded", async (t) => {

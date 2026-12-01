@@ -164,6 +164,37 @@ test("local refresh keeps the prior valid category when one source fails", async
   });
 });
 
+test("local refresh aborts without overwriting disk when all categories fail despite a fallback snapshot", async (t) => {
+  await withTempOutput(async (outputPath) => {
+    const allOkFetch = async () =>
+      new Response(fakeCatalogHtml(), { status: 200 });
+    await updateLocalPriceSnapshot({
+      outputPath,
+      fetchImpl: allOkFetch,
+    });
+    const priorRaw = await readFile(outputPath, "utf8");
+
+    t.mock.method(globalThis, "setTimeout", (fn) => {
+      queueMicrotask(fn);
+      return 0;
+    });
+    t.mock.method(console, "warn", () => {});
+
+    const warnings = [];
+    await assert.rejects(
+      updateLocalPriceSnapshot({
+        outputPath,
+        fetchImpl: async () => new Response("Upstream down", { status: 503 }),
+        onWarning: (message) => warnings.push(message),
+      }),
+      /هیچ‌یک از.*انتشار داده‌های قدیمی متوقف شد/,
+    );
+
+    assert.ok(warnings.length > 40);
+    assert.equal(await readFile(outputPath, "utf8"), priorRaw);
+  });
+});
+
 test("local refresh strips embedded newlines/tabs and fixes upstream رکیلوگرم typo", async () => {
   await withTempOutput(async (outputPath) => {
     const fetchImpl = async () => {

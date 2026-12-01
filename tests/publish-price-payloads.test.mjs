@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import test from "node:test";
 import { refreshAndPublishSnapshot } from "../scripts/lib/price-pipeline.mjs";
+import { loadFallbackSnapshot } from "../scripts/refresh-and-publish.mjs";
+
+const execFileAsync = promisify(execFile);
+const refreshCliPath = fileURLToPath(
+  new URL("../scripts/refresh-and-publish.mjs", import.meta.url),
+);
 
 function fakeProductItem(index) {
   return {
@@ -93,4 +103,89 @@ test("refresh-and-publish reports a non-JSON Worker failure", async () => {
     () => new Response("upstream 502", { status: 502 }),
   );
   await assert.rejects(run.result, /HTTP 502/);
+});
+
+test("refresh-and-publish normalizes a trailing slash in PRICE_DATA_ENDPOINT", async () => {
+  let seenIngestUrl = null;
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/ingest")) {
+      seenIngestUrl = url;
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+    return new Response(fakeCatalogHtml(), { status: 200 });
+  };
+
+  await refreshAndPublishSnapshot({
+    endpoint: "https://price.example/",
+    token: "test-worker-token",
+    fetchImpl,
+  });
+
+  assert.equal(seenIngestUrl, "https://price.example/ingest");
+});
+
+test("refresh-and-publish refuses to publish stale fallback data when all categories fail", async (t) => {
+  const fallbackSnapshot = JSON.parse(
+    await readFile(
+      new URL("../app/data/catalog-prices.json", import.meta.url),
+      "utf8",
+    ),
+  );
+
+  t.mock.method(globalThis, "setTimeout", (fn) => {
+    queueMicrotask(fn);
+    return 0;
+  });
+  t.mock.method(console, "warn", () => {});
+
+  let ingestCalled = false;
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/ingest")) {
+      ingestCalled = true;
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+    return new Response("Upstream down", { status: 503 });
+  };
+
+  await assert.rejects(
+    refreshAndPublishSnapshot({
+      endpoint: "https://price.example",
+      token: "test-worker-token",
+      fallbackSnapshot,
+      fetchImpl,
+      onWarning: () => {},
+    }),
+    /هیچ‌یک از.*انتشار داده‌های قدیمی متوقف شد/,
+  );
+  assert.equal(ingestCalled, false);
+});
+
+test("refresh-and-publish fallback loader normalizes a trailing slash in PRICE_DATA_ENDPOINT", async () => {
+  let seenUrl = null;
+  const workerSnapshot = { fetchedAt: "2026-08-01T00:00:00.000Z", catalogs: [] };
+  const result = await loadFallbackSnapshot({
+    endpoint: "https://price.example/",
+    fetchImpl: async (url) => {
+      seenUrl = url;
+      return new Response(JSON.stringify(workerSnapshot), { status: 200 });
+    },
+  });
+
+  assert.equal(seenUrl, "https://price.example/catalog-prices.json");
+  assert.deepEqual(result, workerSnapshot);
+});
+
+test("refresh-and-publish CLI exits non-zero when required environment variables are missing", async () => {
+  const env = { ...process.env };
+  delete env.PRICE_DATA_ENDPOINT;
+  delete env.PRICE_INGEST_TOKEN;
+
+  await assert.rejects(
+    execFileAsync(process.execPath, [refreshCliPath], { env }),
+    (error) => {
+      assert.equal(error.code, 1);
+      assert.match(error.stderr, /PRICE_DATA_ENDPOINT/);
+      return true;
+    },
+  );
 });
