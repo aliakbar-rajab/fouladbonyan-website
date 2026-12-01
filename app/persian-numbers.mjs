@@ -105,6 +105,7 @@ const ones = [
 const tens = ["", "", "بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود"];
 const hundreds = ["", "صد", "دویست", "سیصد", "چهارصد", "پانصد", "ششصد", "هفتصد", "هشتصد", "نهصد"];
 const scales = ["", "هزار", "میلیون", "میلیارد", "تریلیون"];
+const MAX_WORDS_RIAL = 10 ** (scales.length * 3);
 
 function threeDigitsToWords(value) {
   const parts = [];
@@ -121,14 +122,21 @@ function threeDigitsToWords(value) {
 
 /**
  * Convert a numeric Rial amount to its Persian text representation in words.
+ * Returns "" when the rounded amount exceeds the supported scale (10^15 rial)
+ * or safe integer precision instead of silently truncating leading digits.
  *
  * @param {number} value
  * @returns {string}
  */
 export function rialToWords(value) {
+  if (value === Number.POSITIVE_INFINITY) return "";
   if (!value || value <= 0 || !Number.isFinite(value)) return "صفر ریال";
+  const rounded = Math.round(value);
+  if (rounded <= 0) return "صفر ریال";
+  if (!Number.isSafeInteger(rounded) || rounded >= MAX_WORDS_RIAL) return "";
+
   const groups = [];
-  let remaining = Math.round(value);
+  let remaining = rounded;
   let scaleIndex = 0;
 
   while (remaining > 0 && scaleIndex < scales.length) {

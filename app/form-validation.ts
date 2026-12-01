@@ -35,10 +35,14 @@ export function focusFirstError(
   return true;
 }
 
-const iranianPhonePattern = /^(?:\+98|0098|98|0)?(?:9\d{9}|21\d{8})$/;
+// Iranian mobile (09xxxxxxxxx) or 2-digit provincial area code + 8-digit landline (0[1-8]x xxxxxxxx).
+const iranianPhonePattern = /^(?:\+98|0098|98|0)?(?:9\d{9}|[1-8]\d{9})$/;
 
 export function normalizePhone(value: string) {
-  return toAsciiDigits(value).replace(/[\s()-]/g, "");
+  return toAsciiDigits(value).replace(
+    /[\s()–—\u200e\u200f\u202a-\u202e\u2066-\u2069-]/g,
+    "",
+  );
 }
 
 export function validateFullName(value: string) {

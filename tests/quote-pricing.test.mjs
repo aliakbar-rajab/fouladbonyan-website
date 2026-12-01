@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parsePersianNumber } from "../app/persian-numbers.mjs";
+import { parsePersianNumber, rialToWords } from "../app/persian-numbers.mjs";
 import {
   createQuoteRequest,
   isQuoteProduct,
@@ -294,6 +294,10 @@ test("validateField works without catalog prices — contact, disclaimer, and it
   assert.equal(quoteRequest.validateField("phone", "09121234567"), "");
   assert.equal(quoteRequest.validateField("phone", "۰۹۱۲۱۲۳۴۵۶۷"), "");
   assert.equal(quoteRequest.validateField("phone", "+989121234567"), "");
+  assert.equal(quoteRequest.validateField("phone", "03132221111"), "");
+  assert.equal(quoteRequest.validateField("phone", "۰۵۱-۳۸۴۰۱۲۳۴"), "");
+  assert.equal(quoteRequest.validateField("phone", "+987132301234"), "");
+  assert.equal(quoteRequest.validateField("phone", "00984133301234"), "");
 
   assert.ok(quoteRequest.validateField("destination", "").length > 0);
   assert.equal(quoteRequest.validateField("destination", "مشهد"), "");
@@ -979,4 +983,249 @@ test("a quote baseline is the average the catalog page shows for that category",
     categoryPricedRows(ribbed).length >= kilogramRows.length,
     "excluding a row from the average must not remove it from the catalog",
   );
+});
+
+test("huge quantities, extreme rebar diameters, and monetary overflows never crash or lose precision", () => {
+  const taxedSnapshot = makeSnapshot(
+    [
+      makeGroupCatalog(
+        "rebar",
+        [
+          {
+            id: "ribbed",
+            rows: [{ id: 1, unit: "کیلوگرم", price: 60_000, size: "16", title: "میلگرد ۱۶" }],
+          },
+        ],
+        { taxRate: 0.1 },
+      ),
+      makeGroupCatalog(
+        "beam",
+        [
+          {
+            id: "beam",
+            rows: [
+              { id: 10, unit: "کیلوگرم", price: 70_000, size: "14", title: "تیرآهن ۱۴" },
+              { id: 14, unit: "شاخه", price: 5_500_000, size: "14", title: "تیرآهن — ۱۴" },
+            ],
+          },
+        ],
+        { taxRate: 0.1 },
+      ),
+    ],
+    { taxRate: 0.1 },
+  );
+
+  const quoteRequest = createQuoteRequest(taxedSnapshot, {
+    storage: makeMemoryStorage(),
+  });
+
+  // Quantity upper bounds per unit.
+  assert.equal(quoteRequest.validateField("quantity", "1000000", { unit: "تن" }), "");
+  assert.match(
+    quoteRequest.validateField("quantity", "1000001", { unit: "تن" }),
+    /نمی‌تواند بیشتر از/,
+  );
+  assert.match(
+    quoteRequest.validateField("quantity", "1e305", { unit: "تن" }),
+    /نمی‌تواند بیشتر از/,
+  );
+  assert.equal(
+    quoteRequest.validateField("quantity", "1000000000", { unit: "کیلوگرم" }),
+    "",
+  );
+  assert.match(
+    quoteRequest.validateField("quantity", "1000000001", { unit: "کیلوگرم" }),
+    /نمی‌تواند بیشتر از/,
+  );
+  assert.match(
+    quoteRequest.validateField("quantity", "1000001", { unit: "شاخه" }),
+    /نمی‌تواند بیشتر از/,
+  );
+  assert.match(
+    quoteRequest.validateField("quantity", "1000001", { unit: "عدد" }),
+    /نمی‌تواند بیشتر از/,
+  );
+
+  // Submitting 1e305 must not crash inside BigInt in quoteTaxRial.
+  const hugeWeightResult = quoteRequest.evaluateRequest({
+    contact,
+    items: [
+      {
+        id: 1,
+        product: "میلگرد",
+        quantity: "1e305",
+        unit: "تن",
+        dimensions: "",
+        rebarDiameterMm: "",
+        pieceOptionKey: "",
+      },
+    ],
+    acceptDisclaimer: true,
+  });
+  assert.equal(hugeWeightResult.validation.isValid, false);
+  assert.match(hugeWeightResult.validation.errors["itemQuantity-1"], /نمی‌تواند بیشتر از/);
+  assert.equal(hugeWeightResult.items[0].approximateTotalToman, null);
+  assert.equal(hugeWeightResult.items[0].approximateTotalRial, null);
+  assert.equal(hugeWeightResult.items[0].estimate.kind, "none");
+  assert.equal(hugeWeightResult.totals.totalRial, 0);
+  assert.equal(hugeWeightResult.document.taxRial, 0);
+  assert.equal(hugeWeightResult.document.payableRial, 0);
+
+  // Piece option with huge quantity also fails safely without throwing.
+  const hugePieceResult = quoteRequest.evaluateRequest({
+    contact,
+    items: [
+      {
+        id: 1,
+        product: "تیرآهن",
+        quantity: "1e305",
+        unit: "شاخه",
+        dimensions: "",
+        rebarDiameterMm: "",
+        pieceOptionKey: "beam:14",
+      },
+    ],
+    acceptDisclaimer: true,
+  });
+  assert.equal(hugePieceResult.validation.isValid, false);
+  assert.equal(hugePieceResult.items[0].approximateTotalToman, null);
+  assert.equal(hugePieceResult.document.payableRial, 0);
+
+  // Huge rebar diameters must never produce Infinity or unsafe totals.
+  for (const hugeDiameter of ["1e200", "1e10"]) {
+    const rebarOverflow = quoteRequest.evaluateRequest({
+      contact,
+      items: [
+        {
+          id: 1,
+          product: "میلگرد",
+          quantity: "1",
+          unit: "شاخه",
+          dimensions: "",
+          rebarDiameterMm: hugeDiameter,
+          pieceOptionKey: "",
+        },
+      ],
+      acceptDisclaimer: true,
+    });
+    assert.equal(rebarOverflow.items[0].approximateTotalToman, null);
+    assert.equal(rebarOverflow.items[0].approximateTotalRial, null);
+    assert.equal(rebarOverflow.document.payableRial, 0);
+  }
+
+  // Synthetic extreme prices: line overflow, multi-item sum overflow, and VAT payable overflow.
+  const snapshotWithKgPrice = (pricePerKg, taxRate = 0.1) =>
+    makeSnapshot(
+      [
+        makeGroupCatalog(
+          "rebar",
+          [
+            {
+              id: "ribbed",
+              rows: [{ id: 1, unit: "کیلوگرم", price: pricePerKg, size: "16", title: "میلگرد" }],
+            },
+          ],
+          { taxRate },
+        ),
+      ],
+      { taxRate },
+    );
+
+  // Single-item price * weight exceeds MAX_SAFE_INTEGER in rial.
+  const lineOverflowQuote = createQuoteRequest(snapshotWithKgPrice(1e13), {
+    storage: makeMemoryStorage(),
+  }).evaluateRequest({
+    contact,
+    items: [
+      {
+        id: 1,
+        product: "میلگرد",
+        quantity: "1",
+        unit: "تن",
+        dimensions: "",
+        rebarDiameterMm: "",
+        pieceOptionKey: "",
+      },
+    ],
+    acceptDisclaimer: true,
+  });
+  assert.equal(lineOverflowQuote.items[0].approximateTotalRial, null);
+  assert.equal(lineOverflowQuote.document.payableRial, 0);
+
+  // Two items safe individually (5e15 rial each), but their sum (1e16 rial) exceeds MAX_SAFE_INTEGER.
+  const sumOverflowQuote = createQuoteRequest(snapshotWithKgPrice(5e11), {
+    storage: makeMemoryStorage(),
+  }).evaluateRequest({
+    contact,
+    items: [
+      {
+        id: 1,
+        product: "میلگرد",
+        quantity: "1",
+        unit: "تن",
+        dimensions: "",
+        rebarDiameterMm: "",
+        pieceOptionKey: "",
+      },
+      {
+        id: 2,
+        product: "میلگرد",
+        quantity: "1",
+        unit: "تن",
+        dimensions: "",
+        rebarDiameterMm: "",
+        pieceOptionKey: "",
+      },
+    ],
+    acceptDisclaimer: true,
+  });
+  assert.equal(sumOverflowQuote.items[0].approximateTotalRial, 5e15);
+  assert.equal(sumOverflowQuote.totals.hasAnyPriced, false);
+  assert.equal(sumOverflowQuote.totals.totalRial, 0);
+  assert.equal(sumOverflowQuote.document.payableRial, 0);
+
+  // totalRial (8.5e15) is safe, but totalRial + 10% VAT (9.35e15) exceeds MAX_SAFE_INTEGER.
+  const payableOverflowQuote = createQuoteRequest(snapshotWithKgPrice(8.5e11, 0.1), {
+    storage: makeMemoryStorage(),
+  }).evaluateRequest({
+    contact,
+    items: [
+      {
+        id: 1,
+        product: "میلگرد",
+        quantity: "1",
+        unit: "تن",
+        dimensions: "",
+        rebarDiameterMm: "",
+        pieceOptionKey: "",
+      },
+    ],
+    acceptDisclaimer: true,
+  });
+  assert.equal(payableOverflowQuote.totals.totalRial, 8.5e15);
+  assert.equal(payableOverflowQuote.document.pricedItemCount, 0);
+  assert.equal(payableOverflowQuote.document.payableRial, 0);
+
+  // Finite safe total >= 1e15 rial computes exact VAT and produces empty words rather than truncated words.
+  const largeSafeQuote = createQuoteRequest(snapshotWithKgPrice(2e11, 0.1), {
+    storage: makeMemoryStorage(),
+  }).evaluateRequest({
+    contact,
+    items: [
+      {
+        id: 1,
+        product: "میلگرد",
+        quantity: "1",
+        unit: "تن",
+        dimensions: "",
+        rebarDiameterMm: "",
+        pieceOptionKey: "",
+      },
+    ],
+    acceptDisclaimer: true,
+  });
+  assert.equal(largeSafeQuote.document.totalRial, 2e15);
+  assert.equal(largeSafeQuote.document.taxRial, 2e14);
+  assert.equal(largeSafeQuote.document.payableRial, 2.2e15);
+  assert.equal(rialToWords(largeSafeQuote.document.payableRial), "");
 });

@@ -81,11 +81,28 @@ test("Persian form validation rejects incomplete and malformed requests", () => 
 
   assert.equal(normalizePhone("0912 123-4567"), "09121234567");
   assert.equal(normalizePhone("۰۹۱۲ ۱۲۳-۴۵۶۷"), "09121234567");
+  assert.equal(normalizePhone("\u202a+98 (31) 3222–1111\u202c"), "+983132221111");
   assert.equal(validatePhone("0912 123-4567"), "");
   assert.equal(validatePhone("۰۹۱۲ ۱۲۳-۴۵۶۷"), "");
   assert.equal(validatePhone("021-88888280"), "");
   assert.equal(validatePhone("۰۲۱-۸۸۸۸۸۲۸۰"), "");
+  // Non-Tehran provincial landlines (national and international formats).
+  assert.equal(validatePhone("031-32221111"), "");
+  assert.equal(validatePhone("۰۳۱-۳۲۲۲۱۱۱۱"), "");
+  assert.equal(validatePhone("051-38401234"), "");
+  assert.equal(validatePhone("07132301234"), "");
+  assert.equal(validatePhone("+98 41 3330 1234"), "");
+  assert.equal(validatePhone("00982632221111"), "");
+  assert.equal(validatePhone("\u202a+98 (31) 3222–1111\u202c"), "");
+  // Malformed or non-Iranian numbers stay rejected.
   assert.ok(validatePhone("123").includes("معتبر ایرانی"));
+  assert.ok(validatePhone("0313222111").includes("معتبر ایرانی"));
+  assert.ok(validatePhone("031322211112").includes("معتبر ایرانی"));
+  assert.ok(validatePhone("0912123456").includes("معتبر ایرانی"));
+  assert.ok(validatePhone("88888280").includes("معتبر ایرانی"));
+  assert.ok(validatePhone("00123456789").includes("معتبر ایرانی"));
+  assert.ok(validatePhone("+9809121234567").includes("معتبر ایرانی"));
+  assert.ok(validatePhone("+14155552671").includes("معتبر ایرانی"));
 
   assert.equal(validateRequired("", "نوع محصول"), "نوع محصول را وارد کنید.");
   assert.ok(validateMinimumText("کوتاه", "شرح موضوع", 20).includes("حداقل"));

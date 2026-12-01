@@ -160,5 +160,6 @@ export function calculateRebarWeight(diameter, length, quantity) {
   ) {
     return null;
   }
-  return ((parsedDiameter ** 2) / 162) * parsedLength * parsedQuantity;
+  const weight = ((parsedDiameter ** 2) / 162) * parsedLength * parsedQuantity;
+  return Number.isFinite(weight) ? weight : null;
 }

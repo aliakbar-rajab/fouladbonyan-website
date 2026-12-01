@@ -107,6 +107,8 @@ test("formatPersianNumber matches toLocaleString('fa-IR') exactly at every preci
 
 test("rialToWords converts Rial amounts to Persian words accurately", () => {
   assert.equal(rialToWords(0), "صفر ریال");
+  assert.equal(rialToWords(0.4), "صفر ریال");
+  assert.equal(rialToWords(0.6), "یک ریال");
   assert.equal(rialToWords(-100), "صفر ریال");
   assert.equal(rialToWords(null), "صفر ریال");
   assert.equal(rialToWords(undefined), "صفر ریال");
@@ -126,4 +128,15 @@ test("rialToWords converts Rial amounts to Persian words accurately", () => {
     rialToWords(1234567890),
     "یک میلیارد و دویست و سی و چهار میلیون و پانصد و شصت و هفت هزار و هشتصد و نود ریال",
   );
+  assert.equal(
+    rialToWords(999_999_999_999_999),
+    "نهصد و نود و نه تریلیون و نهصد و نود و نه میلیارد و نهصد و نود و نه میلیون و نهصد و نود و نه هزار و نهصد و نود و نه ریال",
+  );
+  // Out-of-range totals (>= 10^15 rial or non-safe integers) return "" instead of truncating leading digits.
+  assert.equal(rialToWords(1e15), "");
+  assert.equal(rialToWords(1e15 + 500), "");
+  assert.equal(rialToWords(999_999_999_999_999.6), "");
+  assert.equal(rialToWords(Number.MAX_SAFE_INTEGER), "");
+  assert.equal(rialToWords(Number.POSITIVE_INFINITY), "");
+  assert.equal(rialToWords(1e305), "");
 });

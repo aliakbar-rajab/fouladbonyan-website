@@ -458,6 +458,26 @@ function extractPricingBaselines(
 /* Currency representation: rial per toman is a representation change, not VAT. */
 const RIAL_PER_TOMAN = 10;
 const REBAR_STANDARD_BRANCH_LENGTH_M = 12;
+const MAX_SAFE_TOMAN = Math.floor(Number.MAX_SAFE_INTEGER / RIAL_PER_TOMAN);
+
+const MAX_QUOTE_QUANTITY_BY_UNIT: Record<QuoteUnit, number> = {
+  تن: 1_000_000,
+  کیلوگرم: 1_000_000_000,
+  شاخه: 1_000_000,
+  عدد: 1_000_000,
+};
+
+function maxQuantityForUnit(unit: string): number {
+  return isQuoteUnit(unit) ? MAX_QUOTE_QUANTITY_BY_UNIT[unit] : 1_000_000;
+}
+
+function isSafeNonNegativeInteger(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+function isSafeToman(value: number): boolean {
+  return isSafeNonNegativeInteger(value) && value <= MAX_SAFE_TOMAN;
+}
 
 const tomanToRial = (toman: number): number => toman * RIAL_PER_TOMAN;
 
@@ -503,6 +523,16 @@ function deriveLineEstimate(
   }
   if (!quantity.trim()) return { kind: "none" };
   if (approximateTotalToman === null) {
+    const maxQuantity = maxQuantityForUnit(unit);
+    if (
+      priced.quantityNumeric !== null &&
+      priced.quantityNumeric > maxQuantity
+    ) {
+      return {
+        kind: "none",
+        hint: `مقدار واردشده نمی‌تواند بیشتر از ${formatPersianNumber(maxQuantity)} ${unit} باشد.`,
+      };
+    }
     return {
       kind: "none",
       hint: "برای مشاهده برآورد، مقدار معتبر بزرگ‌تر از صفر وارد کنید.",
@@ -545,16 +575,31 @@ function evaluateItemEstimate(
   let approximateTotalToman: number | null = null;
   let weightInKg: number | null = null;
 
-  if (baseline && quantityNumeric !== null && quantityNumeric > 0) {
+  if (
+    baseline &&
+    quantityNumeric !== null &&
+    quantityNumeric > 0 &&
+    quantityNumeric <= maxQuantityForUnit(unit)
+  ) {
     if (pieceOption) {
-      approximateTotalToman = Math.round(
+      const candidateToman = Math.round(
         pieceOption.priceToman * quantityNumeric,
       );
+      if (isSafeToman(candidateToman)) {
+        approximateTotalToman = candidateToman;
+      }
     } else if (unit === "تن" || unit === "کیلوگرم") {
-      weightInKg = unit === "تن" ? quantityNumeric * 1_000 : quantityNumeric;
-      approximateTotalToman = Math.round(
-        baseline.unitPriceTomanPerKg * weightInKg,
-      );
+      const candidateWeight =
+        unit === "تن" ? quantityNumeric * 1_000 : quantityNumeric;
+      if (Number.isFinite(candidateWeight) && candidateWeight > 0) {
+        const candidateToman = Math.round(
+          baseline.unitPriceTomanPerKg * candidateWeight,
+        );
+        if (isSafeToman(candidateToman)) {
+          weightInKg = candidateWeight;
+          approximateTotalToman = candidateToman;
+        }
+      }
     } else if (
       baseline.branchWeight === "rebar-12m" &&
       rebarDiameterNumeric !== null &&
@@ -565,11 +610,14 @@ function evaluateItemEstimate(
         REBAR_STANDARD_BRANCH_LENGTH_M,
         Math.trunc(quantityNumeric),
       );
-      if (calculatedWeight) {
-        weightInKg = calculatedWeight;
-        approximateTotalToman = Math.round(
+      if (calculatedWeight && Number.isFinite(calculatedWeight)) {
+        const candidateToman = Math.round(
           baseline.unitPriceTomanPerKg * calculatedWeight,
         );
+        if (isSafeToman(candidateToman)) {
+          weightInKg = calculatedWeight;
+          approximateTotalToman = candidateToman;
+        }
       }
     }
   }
@@ -577,10 +625,24 @@ function evaluateItemEstimate(
   const approximateTotalRial =
     approximateTotalToman === null ? null : tomanToRial(approximateTotalToman);
 
-  const unitPriceRial =
+  const rawUnitPriceRial =
     approximateTotalRial === null || !quantityNumeric
       ? null
       : Math.round(approximateTotalRial / quantityNumeric);
+  const unitPriceRial =
+    rawUnitPriceRial !== null && isSafeNonNegativeInteger(rawUnitPriceRial)
+      ? rawUnitPriceRial
+      : null;
+
+  const rawUnitPriceTomanPerKg =
+    weightInKg && approximateTotalToman !== null
+      ? Math.round(approximateTotalToman / weightInKg)
+      : null;
+  const unitPriceTomanPerKg =
+    rawUnitPriceTomanPerKg !== null &&
+    isSafeNonNegativeInteger(rawUnitPriceTomanPerKg)
+      ? rawUnitPriceTomanPerKg
+      : null;
 
   const supportsPieceUnits = quoteProductSupportsPieceUnits(product);
   const baseEstimate: Omit<QuoteItemEstimate, "estimate"> = {
@@ -610,10 +672,7 @@ function evaluateItemEstimate(
      * `unitPriceRial`, which is per *order* unit (tonne or branch) for the
      * printed sheet's «مبلغ واحد» column.
      */
-    unitPriceTomanPerKg:
-      weightInKg && approximateTotalToman !== null
-        ? Math.round(approximateTotalToman / weightInKg)
-        : null,
+    unitPriceTomanPerKg,
   };
 
   return {
@@ -628,11 +687,26 @@ function aggregateQuoteTotals(items: QuoteItemEstimate[]): QuoteTotals {
   let pricedItemCount = 0;
 
   for (const item of items) {
-    if (item.approximateTotalToman !== null) {
-      totalToman += item.approximateTotalToman;
-      totalRial += item.approximateTotalRial ?? 0;
-      pricedItemCount += 1;
+    if (
+      item.approximateTotalToman === null ||
+      item.approximateTotalRial === null
+    ) {
+      continue;
     }
+    const nextToman = totalToman + item.approximateTotalToman;
+    const nextRial = totalRial + item.approximateTotalRial;
+    if (!isSafeToman(nextToman) || !isSafeNonNegativeInteger(nextRial)) {
+      return {
+        totalToman: 0,
+        totalRial: 0,
+        pricedItemCount: 0,
+        totalItemCount: items.length,
+        hasAnyPriced: false,
+      };
+    }
+    totalToman = nextToman;
+    totalRial = nextRial;
+    pricedItemCount += 1;
   }
 
   return {
@@ -672,6 +746,10 @@ function validateItemQuantity(
   const numeric = parsePersianNumber(quantityInput);
   if (numeric === null || numeric <= 0) {
     return `${label} باید عددی بزرگ‌تر از صفر باشد.`;
+  }
+  const maxQuantity = maxQuantityForUnit(unit);
+  if (numeric > maxQuantity) {
+    return `${label} نمی‌تواند بیشتر از ${formatPersianNumber(maxQuantity)} ${unit} باشد.`;
   }
   if (isPieceUnit(unit) && !Number.isInteger(numeric)) {
     return `${label} برای واحد ${unit} باید عدد صحیح باشد.`;
@@ -887,12 +965,26 @@ function buildQuoteMessage(
 /**
  * VAT on a rial amount, rounded half-up to the rial -- the standalone invoice
  * app's rule. Basis points in BigInt avoid floating-point error on large totals.
+ * Returns null when the input or computed VAT exceeds safe integer bounds.
  */
-function quoteTaxRial(totalRial: number, taxRate: number | null): number {
-  if (!taxRate || taxRate <= 0 || totalRial <= 0) return 0;
-  const basisPoints = BigInt(Math.round(taxRate * 10_000));
-  const product = BigInt(Math.round(totalRial)) * basisPoints;
-  return Number((product + 5_000n) / 10_000n);
+function quoteTaxRial(
+  totalRial: number,
+  taxRate: number | null,
+): number | null {
+  if (taxRate === null || !Number.isFinite(taxRate) || taxRate <= 0) return 0;
+  if (!Number.isFinite(totalRial) || totalRial <= 0) return 0;
+  const roundedTotal = Math.round(totalRial);
+  const basisPoints = Math.round(taxRate * 10_000);
+  if (
+    !Number.isSafeInteger(roundedTotal) ||
+    !Number.isSafeInteger(basisPoints)
+  ) {
+    return null;
+  }
+  if (roundedTotal <= 0 || basisPoints <= 0) return 0;
+  const product = BigInt(roundedTotal) * BigInt(basisPoints);
+  const tax = Number((product + 5_000n) / 10_000n);
+  return isSafeNonNegativeInteger(tax) ? tax : null;
 }
 
 function buildQuoteDocument(
@@ -904,6 +996,14 @@ function buildQuoteDocument(
   number: string,
 ): GeneratedQuote {
   const taxRial = quoteTaxRial(totals.totalRial, taxRate);
+  const payableCandidate =
+    taxRial === null ? Number.NaN : totals.totalRial + taxRial;
+  const hasSafePayable =
+    totals.hasAnyPriced &&
+    taxRial !== null &&
+    isSafeNonNegativeInteger(totals.totalRial) &&
+    isSafeNonNegativeInteger(payableCandidate);
+
   return {
     date,
     number,
@@ -919,11 +1019,11 @@ function buildQuoteDocument(
       unitPriceRial: priced.unitPriceRial,
       totalRial: priced.approximateTotalRial,
     })),
-    totalRial: totals.totalRial,
-    pricedItemCount: totals.pricedItemCount,
+    totalRial: hasSafePayable ? totals.totalRial : 0,
+    pricedItemCount: hasSafePayable ? totals.pricedItemCount : 0,
     taxRate,
-    taxRial,
-    payableRial: totals.totalRial + taxRial,
+    taxRial: hasSafePayable ? taxRial : 0,
+    payableRial: hasSafePayable ? payableCandidate : 0,
   };
 }
 
