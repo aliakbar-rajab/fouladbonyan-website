@@ -408,8 +408,9 @@ async function withClickNavigation(run) {
   }
 }
 
-const { QUOTE_HANDOFF_KEY, QUOTE_FORM_HREF, resetQuoteHandoffCache } =
-  await import("../app/quote-handoff.ts");
+const { QUOTE_HANDOFF_KEY, resetQuoteHandoffCache } =
+  await import("../app/page-load-handoff.ts");
+const { QUOTE_FORM_HREF } = await import("../app/site-route.ts");
 
 /* Each test below stands for a separate page load. */
 const newPageLoad = () => {
@@ -529,7 +530,7 @@ test("a catalog row carries validated product details into the quote form", asyn
  */
 test("the prefill survives a remount of the quote form", async () => {
   newPageLoad();
-  const { writeQuoteHandoff } = await import("../app/quote-handoff.ts");
+  const { writeQuoteHandoff } = await import("../app/page-load-handoff.ts");
   writeQuoteHandoff({ product: "نبشی", dimensions: "نبشی 6" });
   window.history.replaceState({}, "", "/quote-process/");
 

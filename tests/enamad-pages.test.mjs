@@ -116,7 +116,7 @@ test("footer links point to working canonical pages with no trailing slash viola
 });
 
 test("homepage navigation reaches the quote form directly", async () => {
-  const { QUOTE_FORM_HREF } = await import("../app/quote-handoff.ts");
+  const { QUOTE_FORM_HREF } = await import("../app/site-route.ts");
   assert.equal(QUOTE_FORM_HREF, "/quote-process/#quote-form");
   const header = await read("../app/SiteHeader.tsx");
   assert.match(

@@ -36,7 +36,7 @@ const { loadGroupCatalog } = await import("../app/catalog-reader.ts");
 const {
   CATALOG_FILTER_HANDOFF_KEY,
   resetCatalogFilterHandoffCache,
-} = await import("../app/catalog-filter-handoff.ts");
+} = await import("../app/page-load-handoff.ts");
 
 const settle = () =>
   act(async () => {

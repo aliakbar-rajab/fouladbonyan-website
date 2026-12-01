@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { writeCatalogFilterHandoff } from "./catalog-filter-handoff";
+import { writeCatalogFilterHandoff } from "./page-load-handoff";
 import { localizeCatalogValue } from "./catalog-presentation";
 import {
   productGroups,

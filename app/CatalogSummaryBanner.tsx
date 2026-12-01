@@ -4,7 +4,7 @@ import type { CatalogCategory } from "./catalog-types";
 import { ContactLink } from "./ContactLink";
 import { toPersianDigits } from "./persian-numbers.mjs";
 import { presentPrice, presentPriceMovement } from "./catalog-presentation";
-import { QUOTE_FORM_HREF } from "./quote-handoff";
+import { QUOTE_FORM_HREF } from "./site-route";
 import { siteConfig } from "./site-config";
 
 function StatMarker({ type }: { type: "max" | "min" | "change" | "average" }) {

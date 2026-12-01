@@ -18,12 +18,12 @@ import {
   unixSecondsToIso,
 } from "./catalog-presentation";
 import {
-  QUOTE_FORM_HREF,
   writeQuoteHandoff,
   type QuoteHandoff,
-} from "./quote-handoff";
+} from "./page-load-handoff";
 import { ChevronDownIcon } from "./icons";
 import { quoteProductForCategory } from "./quote/products";
+import { QUOTE_FORM_HREF } from "./site-route";
 
 /*
  * The row's quote action does go somewhere -- /quote-process/ -- so it stays an
@@ -35,7 +35,7 @@ import { quoteProductForCategory } from "./quote/products";
  * point at `/quote-process/?product=...&dimensions=...`, which put a distinct
  * crawlable URL on each of the ~2,100 price rows, all canonicalising back to
  * one page. That is form state, not a destination, so it now rides in
- * sessionStorage (see quote-handoff.ts) and the href is the single clean URL.
+ * sessionStorage (see page-load-handoff.ts) and the href is the single clean URL.
  *
  * The handler never calls preventDefault: it writes the handoff and gets out of
  * the way, so the browser performs its own navigation exactly as it always did.

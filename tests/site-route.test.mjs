@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  QUOTE_FORM_HREF,
   interpretSiteRoute,
   isHeroRoute,
   isOrganizationRoute,
@@ -89,4 +90,5 @@ test("hero and organization policy derives from the canonical route kind", () =>
   assert.equal(isOrganizationRoute({ kind: "contact" }), true);
   assert.equal(isOrganizationRoute({ kind: "info", page: "about" }), false);
   assert.equal(isOrganizationRoute({ kind: "info", page: "terms" }), false);
+  assert.equal(QUOTE_FORM_HREF, "/quote-process/#quote-form");
 });

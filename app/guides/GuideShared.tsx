@@ -1,4 +1,4 @@
-import { QUOTE_FORM_HREF } from "../quote-handoff";
+import { QUOTE_FORM_HREF } from "../site-route";
 import type { ReactNode } from "react";
 import { siteConfig } from "../site-config";
 

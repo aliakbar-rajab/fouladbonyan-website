@@ -17,7 +17,7 @@ import {
   type RawQuoteItem,
 } from "./quote-types";
 import { isQuoteProduct, quoteProductNames } from "./quote/products";
-import { takeQuoteHandoff } from "./quote-handoff";
+import { takeQuoteHandoff } from "./page-load-handoff";
 import { validateQuoteField } from "./quote/validation";
 import type { QuoteItemEstimate } from "./quote/evaluator";
 import { QuoteDocument } from "./QuoteDocument";
@@ -114,30 +114,8 @@ export function QuoteRequestForm() {
   } = useQuoteRequestEstimate();
 
   useEffect(() => {
-    /*
-     * Two prefill sources, in order. A price row hands its pick over in
-     * sessionStorage now (quote-handoff.ts) so it stops minting one crawlable
-     * `?product=&dimensions=` URL per row; the query string is still read
-     * second so links already shared or bookmarked keep working. Both are
-     * validated the same way -- the product must be a real option and the
-     * dimensions are length-capped -- because neither is trusted input.
-     */
-    const handoff = takeQuoteHandoff();
-    const params = new URLSearchParams(window.location.search);
-    const requestedProduct = handoff?.product ?? params.get("product");
-    const requestedDimensions = (
-      handoff?.dimensions ??
-      params.get("dimensions") ??
-      ""
-    )
-      .replace(/[\r\n\t]+/g, " ")
-      .replace(/\s{2,}/g, " ")
-      .trim()
-      .slice(0, 240);
-    const matchedProduct = isQuoteProduct(requestedProduct)
-      ? requestedProduct
-      : undefined;
-    if (!matchedProduct && !requestedDimensions) return;
+    const prefill = takeQuoteHandoff();
+    if (!prefill) return;
 
     const frame = window.requestAnimationFrame(() => {
       setItems((current) => {
@@ -146,8 +124,8 @@ export function QuoteRequestForm() {
         return [
           {
             ...first,
-            product: matchedProduct ?? "",
-            dimensions: requestedDimensions,
+            product: prefill.product,
+            dimensions: prefill.dimensions,
           },
           ...current.slice(1),
         ];

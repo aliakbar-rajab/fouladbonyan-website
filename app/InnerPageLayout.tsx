@@ -1,4 +1,3 @@
-import { QUOTE_FORM_HREF } from "./quote-handoff";
 import { useEffect, type ReactNode } from "react";
 import { siteConfig } from "./site-config";
 import { SiteHeader } from "./SiteHeader";
@@ -7,7 +6,7 @@ import { MegaMenu } from "./MegaMenu";
 import { WhatsAppIcon } from "./icons";
 import { Breadcrumb } from "./Breadcrumb";
 import { pageBreadcrumb, pageHead } from "./site-page";
-import { siteRoutePath, type SiteRoute } from "./site-route";
+import { QUOTE_FORM_HREF, siteRoutePath, type SiteRoute } from "./site-route";
 
 /**
  * The shared chrome for every non-catalog page: header, hero, content shell and

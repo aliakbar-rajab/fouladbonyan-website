@@ -898,7 +898,7 @@ test("no indexable page links to a redirecting stub or unapproved noindex URL", 
  * which put a distinct crawlable URL on every one of the ~2,100 price rows,
  * all canonicalising back to one page. It is still an anchor -- it goes to a
  * real page, and has to work without JavaScript -- but the prefill now travels
- * in sessionStorage (app/quote-handoff.ts), so every row shares one clean href.
+ * in sessionStorage (app/page-load-handoff.ts), so every row shares one clean href.
  */
 test("no built page emits a parameterised quote URL", async () => {
   const files = await compiledHtmlFiles();

@@ -138,6 +138,9 @@ export function siteRoutePath(route: SiteRoute): string {
   }
 }
 
+/** Canonical quote form anchor destination (no query string). */
+export const QUOTE_FORM_HREF = "/quote-process/#quote-form";
+
 export function siteRouteDataset(route: SiteRoute): SiteRouteDataset {
   switch (route.kind) {
     case "home":
