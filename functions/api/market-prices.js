@@ -8,11 +8,16 @@ import { validateMarketPriceData } from "../../app/market-price-validation.mjs";
 const UPSTREAM_URL = "https://call4.tgju.org/ajax.json";
 const UPSTREAM_TIMEOUT_MS = 8_000;
 const FRESH_MAX_AGE_SECONDS = 5 * 60;
+// Short cooldown cached under freshKey after serving a fallback so an
+// upstream outage retries tgju.org at most once per minute per edge
+// location instead of stalling every visitor for UPSTREAM_TIMEOUT_MS.
+const FALLBACK_COOLDOWN_SECONDS = 60;
 // Last-known-good fallback, served only when a live upstream fetch fails.
 // Long-lived on purpose: this is the only thing standing between a tgju
 // outage and an "unavailable" state, so it should outlast any reasonably
 // short outage.
 const FALLBACK_MAX_AGE_SECONDS = 24 * 60 * 60;
+const FALLBACK_HEADER = "x-market-prices-fallback";
 
 const ITEMS = [
   { id: "gold", key: "geram18", label: "طلای ۱۸ عیار", unit: "تومان / گرم" },
@@ -106,6 +111,16 @@ function jsonResponse(payload, maxAgeSeconds, extraHeaders = {}) {
   });
 }
 
+function fallbackResponse(body) {
+  return new Response(body, {
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      [FALLBACK_HEADER]: "true",
+    },
+  });
+}
+
 export function createMarketPricesHandler({
   cache,
   fetch: fetchImpl = (...args) => globalThis.fetch(...args),
@@ -118,14 +133,23 @@ export function createMarketPricesHandler({
   return async function handleMarketPrices({ request, waitUntil = () => {} }) {
     const origin = new URL(request.url).origin;
     // Two independent edge cache entries on the same route: a short-lived
-    // "fresh" copy (what most requests hit) and a long-lived "last good" copy
-    // that is only ever read on an upstream failure. Keeping them as separate
-    // keys means the fallback survives well past the 5-minute fresh window.
+    // "fresh" copy (what most requests hit, also reused for a short cooldown
+    // copy during an upstream outage) and a long-lived "last good" copy that
+    // is only ever read on an upstream failure. Keeping them as separate keys
+    // means the fallback survives well past the 5-minute fresh window.
     const freshKey = new Request(`${origin}/api/market-prices`);
     const fallbackKey = new Request(`${origin}/api/market-prices?cache=fallback`);
 
     const freshHit = await cache.match(freshKey);
-    if (freshHit) return freshHit;
+    if (freshHit) {
+      // Cooldown entries carry a short max-age so caches.default retains them
+      // for FALLBACK_COOLDOWN_SECONDS, but clients must still get no-store
+      // and the fallback header so stale fallback data is never browser-cached.
+      if (freshHit.headers.get(FALLBACK_HEADER) === "true") {
+        return fallbackResponse(freshHit.body);
+      }
+      return freshHit;
+    }
 
     try {
       const payload = await fetchFromUpstream({ fetchImpl, now });
@@ -138,11 +162,20 @@ export function createMarketPricesHandler({
     } catch (error) {
       const fallbackHit = await cache.match(fallbackKey);
       if (fallbackHit) {
-        const payload = await fallbackHit.json();
-        return jsonResponse(payload, 0, {
-          "cache-control": "no-store",
-          "x-market-prices-fallback": "true",
-        });
+        const body = await fallbackHit.text();
+        waitUntil(
+          cache.put(
+            freshKey,
+            new Response(body, {
+              headers: {
+                "content-type": "application/json; charset=utf-8",
+                "cache-control": `public, max-age=${FALLBACK_COOLDOWN_SECONDS}`,
+                [FALLBACK_HEADER]: "true",
+              },
+            }),
+          ),
+        );
+        return fallbackResponse(body);
       }
       // Never seen a valid response, ever, from this edge location -- report
       // unavailable rather than inventing a price.

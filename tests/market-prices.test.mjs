@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { validateMarketPriceData } from "../app/market-price-validation.mjs";
+import { isMarketPriceDataStale } from "../app/use-market-prices.ts";
 import {
   createMarketPricesHandler,
   onRequestGet,
 } from "../functions/api/market-prices.js";
 
 const BASE_TIME = Date.parse("2026-08-05T12:00:00.000Z");
-const MINUTE_MS = 60 * 1000;
+const SECOND_MS = 1000;
+const MINUTE_MS = 60 * SECOND_MS;
 const HOUR_MS = 60 * MINUTE_MS;
 
 function createClock(initialMs = BASE_TIME) {
@@ -280,11 +282,13 @@ test("upstream failure serves cached fallback past fresh expiry and returns 503 
   const clock = createClock();
   const cache = createMemoryCache(clock);
   let mode = "ok";
+  let fetchCalls = 0;
 
   const handler = createMarketPricesHandler({
     cache,
     now: clock.now,
     fetch: async () => {
+      fetchCalls += 1;
       if (mode === "ok") return Response.json(upstreamBody());
       if (mode === "http500") return new Response("boom", { status: 500 });
       if (mode === "malformed") return Response.json({ current: { geram18: { p: "0", dp: "0" } } });
@@ -295,18 +299,23 @@ test("upstream failure serves cached fallback past fresh expiry and returns 503 
   // Prime fresh + fallback caches.
   const initial = await callHandler(handler);
   assert.equal(initial.status, 200);
+  assert.equal(fetchCalls, 1);
   const initialPayload = await initial.json();
 
   // Expire the 5-minute fresh cache; fallback (24h) still lives.
   clock.advance(10 * MINUTE_MS);
 
   for (const failureMode of ["http500", "malformed", "network"]) {
+    const callsBefore = fetchCalls;
     mode = failureMode;
     const fallbackResponse = await callHandler(handler);
+    assert.equal(fetchCalls, callsBefore + 1, `expected upstream attempt for ${failureMode}`);
     assert.equal(fallbackResponse.status, 200, `expected fallback for ${failureMode}`);
     assert.equal(fallbackResponse.headers.get("cache-control"), "no-store");
     assert.equal(fallbackResponse.headers.get("x-market-prices-fallback"), "true");
     assert.deepEqual(await fallbackResponse.json(), initialPayload);
+    // Advance past the 60s fallback cooldown so the next failure mode probes upstream.
+    clock.advance(61 * SECOND_MS);
   }
 
   // Expire the 24-hour fallback cache too -> 503 unavailable.
@@ -318,6 +327,96 @@ test("upstream failure serves cached fallback past fresh expiry and returns 503 
   const errorBody = await unavailable.json();
   assert.equal(errorBody.error, "market prices unavailable");
   assert.match(errorBody.message, /network unreachable/);
+});
+
+test("upstream outage caches a 60s fallback cooldown under freshKey while preserving stale-data and cache headers", async () => {
+  const clock = createClock();
+  const cache = createMemoryCache(clock);
+  let upstreamOk = true;
+  let fetchCalls = 0;
+
+  const handler = createMarketPricesHandler({
+    cache,
+    now: clock.now,
+    fetch: async () => {
+      fetchCalls += 1;
+      if (!upstreamOk) {
+        throw new Error("upstream timeout");
+      }
+      return Response.json(upstreamBody());
+    },
+  });
+
+  // Prime fresh + fallback caches.
+  const initial = await callHandler(handler);
+  assert.equal(initial.status, 200);
+  assert.equal(initial.headers.get("cache-control"), "public, max-age=300");
+  assert.equal(initial.headers.get("x-market-prices-fallback"), null);
+  assert.equal(fetchCalls, 1);
+  const initialPayload = await initial.json();
+
+  // Advance past fresh expiry and client stale threshold (20 min > 15 min).
+  clock.advance(20 * MINUTE_MS);
+  upstreamOk = false;
+
+  // First visitor during outage probes upstream once and arms the 60s cooldown.
+  const firstFallback = await callHandler(handler);
+  assert.equal(fetchCalls, 2);
+  assert.equal(firstFallback.status, 200);
+  assert.equal(firstFallback.headers.get("cache-control"), "no-store");
+  assert.equal(firstFallback.headers.get("x-market-prices-fallback"), "true");
+  const firstFallbackPayload = await firstFallback.json();
+  assert.deepEqual(firstFallbackPayload, initialPayload);
+  assert.equal(isMarketPriceDataStale(firstFallbackPayload, clock.now()), true);
+  assert.equal(cache.entries.size, 2);
+
+  // Subsequent visitors within the 60s cooldown do not hammer upstream and
+  // still receive no-store, the fallback header, and original timestamps.
+  clock.advance(30 * SECOND_MS);
+  const cooldownHit = await callHandler(handler);
+  assert.equal(fetchCalls, 2);
+  assert.equal(cooldownHit.status, 200);
+  assert.equal(cooldownHit.headers.get("cache-control"), "no-store");
+  assert.equal(cooldownHit.headers.get("x-market-prices-fallback"), "true");
+  const cooldownPayload = await cooldownHit.json();
+  assert.deepEqual(cooldownPayload, initialPayload);
+  assert.equal(isMarketPriceDataStale(cooldownPayload, clock.now()), true);
+
+  // Once the 60s cooldown expires while upstream is still down, probe once
+  // more and re-arm the cooldown.
+  clock.advance(31 * SECOND_MS);
+  const retryWhileDown = await callHandler(handler);
+  assert.equal(fetchCalls, 3);
+  assert.equal(retryWhileDown.status, 200);
+  assert.equal(retryWhileDown.headers.get("cache-control"), "no-store");
+  assert.equal(retryWhileDown.headers.get("x-market-prices-fallback"), "true");
+  assert.deepEqual(await retryWhileDown.json(), initialPayload);
+
+  clock.advance(20 * SECOND_MS);
+  const secondCooldownHit = await callHandler(handler);
+  assert.equal(fetchCalls, 3);
+  assert.equal(secondCooldownHit.headers.get("cache-control"), "no-store");
+  assert.equal(secondCooldownHit.headers.get("x-market-prices-fallback"), "true");
+
+  // Once the cooldown expires and upstream recovers, fresh caching resumes.
+  clock.advance(41 * SECOND_MS);
+  upstreamOk = true;
+  const recovered = await callHandler(handler);
+  assert.equal(fetchCalls, 4);
+  assert.equal(recovered.status, 200);
+  assert.equal(recovered.headers.get("cache-control"), "public, max-age=300");
+  assert.equal(recovered.headers.get("x-market-prices-fallback"), null);
+  const recoveredPayload = await recovered.json();
+  assert.notEqual(recoveredPayload.fetchedAt, initialPayload.fetchedAt);
+
+  // Warm hit within the 5-minute fresh window serves the recovered fresh cache.
+  clock.advance(2 * MINUTE_MS);
+  const warmFresh = await callHandler(handler);
+  assert.equal(fetchCalls, 4);
+  assert.equal(warmFresh.status, 200);
+  assert.equal(warmFresh.headers.get("cache-control"), "public, max-age=300");
+  assert.equal(warmFresh.headers.get("x-market-prices-fallback"), null);
+  assert.deepEqual(await warmFresh.json(), recoveredPayload);
 });
 
 test("cold cache upstream failure or invalid upstream payload returns 503 without caching bad data", async () => {
