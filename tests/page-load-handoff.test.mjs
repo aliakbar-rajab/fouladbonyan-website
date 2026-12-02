@@ -7,6 +7,7 @@ setupDomEnv({ url: "https://example.test/" });
 const {
   CATALOG_FILTER_HANDOFF_KEY,
   QUOTE_HANDOFF_KEY,
+  onPrerenderActivate,
   resetCatalogFilterHandoffCache,
   resetQuoteHandoffCache,
   takeCatalogFilterHandoff,
@@ -169,5 +170,58 @@ test("handoffs degrade gracefully when sessionStorage throws", () => {
     if (originalDescriptor) {
       Object.defineProperty(window, "sessionStorage", originalDescriptor);
     }
+  }
+});
+
+test("handoffs stay untouched while document.prerendering is true and activate on prerenderingchange", () => {
+  let prerendering = true;
+  Object.defineProperty(document, "prerendering", {
+    configurable: true,
+    get: () => prerendering,
+  });
+
+  try {
+    writeCatalogFilterHandoff({
+      groupId: "rebar",
+      categoryId: "ribbed",
+      factory: "ذوب آهن",
+    });
+    writeQuoteHandoff({ product: "میلگرد", dimensions: "میلگرد ۱۶" });
+
+    assert.equal(takeCatalogFilterHandoff("rebar", "ribbed"), null);
+    assert.equal(takeQuoteHandoff(), null);
+    assert.ok(
+      window.sessionStorage.getItem(CATALOG_FILTER_HANDOFF_KEY),
+      "prerender read must not drain catalog filter handoff",
+    );
+    assert.ok(
+      window.sessionStorage.getItem(QUOTE_HANDOFF_KEY),
+      "prerender read must not drain quote handoff",
+    );
+
+    let activated = 0;
+    let activatedFilter = null;
+    let activatedQuote = null;
+    const cancel = onPrerenderActivate(() => {
+      activated += 1;
+      activatedFilter = takeCatalogFilterHandoff("rebar", "ribbed");
+      activatedQuote = takeQuoteHandoff();
+    });
+
+    prerendering = false;
+    document.dispatchEvent(new window.Event("prerenderingchange"));
+    document.dispatchEvent(new window.Event("prerenderingchange"));
+    cancel();
+
+    assert.equal(activated, 1, "onPrerenderActivate must fire once");
+    assert.deepEqual(activatedFilter, { factory: "ذوب آهن" });
+    assert.deepEqual(activatedQuote, {
+      product: "میلگرد",
+      dimensions: "میلگرد ۱۶",
+    });
+    assert.equal(window.sessionStorage.getItem(CATALOG_FILTER_HANDOFF_KEY), null);
+    assert.equal(window.sessionStorage.getItem(QUOTE_HANDOFF_KEY), null);
+  } finally {
+    delete document.prerendering;
   }
 });

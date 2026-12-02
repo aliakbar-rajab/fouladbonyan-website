@@ -13,7 +13,7 @@ import {
   setFieldError,
   syncFormValidity,
 } from "./form-validation";
-import { takeQuoteHandoff } from "./page-load-handoff";
+import { onPrerenderActivate, takeQuoteHandoff } from "./page-load-handoff";
 import {
   createQuoteRequest,
   isQuoteProduct,
@@ -76,23 +76,32 @@ export function QuoteRequestForm() {
     catalogState.status === "ready" ? catalogState.data : emptyQuoteRequest;
 
   useEffect(() => {
-    const prefill = takeQuoteHandoff();
-    if (!prefill) return;
+    let frame = 0;
+    const applyPrefill = () => {
+      const prefill = takeQuoteHandoff();
+      if (!prefill) return;
 
-    const frame = window.requestAnimationFrame(() => {
-      setItems((current) => {
-        const first = current[0];
-        if (!first || first.product || first.dimensions) return current;
-        return [
-          emptyQuoteRequest.patchItem(first, {
-            product: prefill.product,
-            dimensions: prefill.dimensions,
-          }),
-          ...current.slice(1),
-        ];
+      frame = window.requestAnimationFrame(() => {
+        setItems((current) => {
+          const first = current[0];
+          if (!first || first.product || first.dimensions) return current;
+          return [
+            emptyQuoteRequest.patchItem(first, {
+              product: prefill.product,
+              dimensions: prefill.dimensions,
+            }),
+            ...current.slice(1),
+          ];
+        });
       });
-    });
-    return () => window.cancelAnimationFrame(frame);
+    };
+
+    applyPrefill();
+    const cancelActivation = onPrerenderActivate(applyPrefill);
+    return () => {
+      cancelActivation();
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   /*

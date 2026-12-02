@@ -26,29 +26,64 @@ const EXPECTED_CSP =
   "frame-ancestors 'none'; " +
   "upgrade-insecure-requests";
 
-function parseGlobalHeaders(raw) {
-  const headers = new Map();
-  let inGlobalBlock = false;
+function parseHeaderRules(raw) {
+  const rules = [];
+  let current = null;
   for (const line of raw.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
     if (!/^\s/.test(line)) {
-      inGlobalBlock = trimmed === "/*";
+      current = { pattern: trimmed, entries: [] };
+      rules.push(current);
       continue;
     }
-    if (!inGlobalBlock) continue;
+    if (!current) continue;
+    if (trimmed.startsWith("!")) {
+      current.entries.push({
+        detach: true,
+        name: trimmed.slice(1).trim().toLowerCase(),
+      });
+      continue;
+    }
     const colon = trimmed.indexOf(":");
     if (colon === -1) continue;
-    const name = trimmed.slice(0, colon).trim().toLowerCase();
-    const value = trimmed.slice(colon + 1).trim();
-    headers.set(name, value);
+    current.entries.push({
+      detach: false,
+      name: trimmed.slice(0, colon).trim().toLowerCase(),
+      value: trimmed.slice(colon + 1).trim(),
+    });
+  }
+  return rules;
+}
+
+function matchesHeaderPattern(pattern, pathname) {
+  if (pattern === "/*") return true;
+  if (pattern.endsWith("/*")) {
+    const prefix = pattern.slice(0, -1);
+    return pathname.startsWith(prefix);
+  }
+  return pathname === pattern;
+}
+
+function resolveHeadersForPath(rules, pathname) {
+  const headers = new Map();
+  for (const rule of rules) {
+    if (!matchesHeaderPattern(rule.pattern, pathname)) continue;
+    for (const entry of rule.entries) {
+      if (entry.detach) {
+        headers.delete(entry.name);
+      } else {
+        headers.set(entry.name, entry.value);
+      }
+    }
   }
   return headers;
 }
 
-test("F-04: dist/_headers delivers exact HTTP CSP, clickjacking, HSTS, and COOP headers", async () => {
+test("F-04 & F-06: dist/_headers delivers exact HTTP security and conservative Speculation-Rules headers", async () => {
   const raw = await readDist("_headers");
-  const headers = parseGlobalHeaders(raw);
+  const rules = parseHeaderRules(raw);
+  const headers = resolveHeadersForPath(rules, "/");
 
   const csp = headers.get("content-security-policy");
   assert.equal(csp, EXPECTED_CSP, "dist/_headers must ship the site CSP verbatim");
@@ -78,6 +113,71 @@ test("F-04: dist/_headers delivers exact HTTP CSP, clickjacking, HSTS, and COOP 
     headers.get("permissions-policy"),
     "geolocation=(), camera=(), microphone=()",
   );
+  assert.equal(
+    headers.get("speculation-rules"),
+    '"/speculation-rules.json"',
+    "HTML routes must advertise Speculation-Rules over HTTP",
+  );
+
+  const rulesHeaders = resolveHeadersForPath(rules, "/speculation-rules.json");
+  assert.equal(
+    rulesHeaders.get("content-type"),
+    "application/speculationrules+json",
+    "/speculation-rules.json must use application/speculationrules+json",
+  );
+  assert.equal(
+    rulesHeaders.get("speculation-rules"),
+    undefined,
+    "/speculation-rules.json must detach Speculation-Rules",
+  );
+  assert.match(rulesHeaders.get("cache-control") ?? "", /public,\s*max-age=/);
+
+  for (const staticPath of [
+    "/assets/index.js",
+    "/fonts/vazirmatn-arabic-variable.woff2",
+    "/categories/01-rebar.jpg",
+    "/brand/bonyan-foulad-daria-logo.webp",
+    "/textures/dark-chequered-plate.avif",
+  ]) {
+    const assetHeaders = resolveHeadersForPath(rules, staticPath);
+    assert.equal(
+      assetHeaders.get("speculation-rules"),
+      undefined,
+      `${staticPath} must detach Speculation-Rules`,
+    );
+  }
+
+  const speculation = JSON.parse(await readDist("speculation-rules.json"));
+  assert.equal(
+    speculation.prerender,
+    undefined,
+    "conservative F-06 config must not prerender pages",
+  );
+  assert.equal(Array.isArray(speculation.prefetch), true);
+  assert.equal(speculation.prefetch.length, 1);
+  const [rule] = speculation.prefetch;
+  assert.equal(rule.tag, "conservative-prefetch");
+  assert.equal(rule.eagerness, "conservative");
+  const clauses = rule.where?.and ?? [];
+  assert.deepEqual(clauses[0], { href_matches: "/*" });
+  const serialized = JSON.stringify(clauses);
+  for (const expectedExclusion of [
+    '"/api"',
+    '"/api/*"',
+    '"/cdn-cgi"',
+    '"/cdn-cgi/*"',
+    '"/*\\\\?(.+)"',
+    '"[data-no-speculate]"',
+    '"[data-no-prerender]"',
+    '"[rel~=nofollow]"',
+    '"[aria-current=page]"',
+    '"[download]"',
+  ]) {
+    assert.ok(
+      serialized.includes(expectedExclusion),
+      `speculation-rules.json must exclude ${expectedExclusion}`,
+    );
+  }
 });
 
 test("F-04: built HTML files ship no meta CSP, inline styles, or inline executable scripts", async () => {
@@ -176,19 +276,12 @@ test("F18: the glass panes get their box and material from the stylesheet, not f
 });
 
 test(
-  "F-01 & F-04: real browser loads pages with HTTP CSP headers, zero violations, and no blocking preloader",
+  "F-01, F-04 & F-06: real browser loads pages with HTTP CSP and conservative Speculation-Rules, zero violations, and intact filter handoffs",
   { timeout: 120_000 },
   async () => {
-    const headers = parseGlobalHeaders(await readDist("_headers"));
-    // Loopback preview uses plain HTTP; strip only upgrade-insecure-requests here
-    // (its verbatim presence in dist/_headers is asserted above).
-    const previewHeaders = new Map(headers);
-    previewHeaders.set(
-      "content-security-policy",
-      headers
-        .get("content-security-policy")
-        .replace(/;\s*upgrade-insecure-requests\b/, ""),
-    );
+    const headerRules = parseHeaderRules(await readDist("_headers"));
+    const observedPrefetches = [];
+    let rulesFetchCount = 0;
 
     const server = await preview({
       preview: { host: "127.0.0.1", port: 0 },
@@ -196,10 +289,56 @@ test(
         {
           name: "apply-dist-headers",
           configurePreviewServer(previewServer) {
-            previewServer.middlewares.use((_req, res, next) => {
-              for (const [name, value] of previewHeaders) {
-                res.setHeader(name, value);
+            previewServer.middlewares.use((req, res, next) => {
+              const pathname = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+              const resolved = resolveHeadersForPath(headerRules, pathname);
+              // Loopback preview uses plain HTTP; strip only upgrade-insecure-requests here
+              // (its verbatim presence in dist/_headers is asserted above).
+              const csp = resolved.get("content-security-policy");
+              if (csp) {
+                resolved.set(
+                  "content-security-policy",
+                  csp.replace(/;\s*upgrade-insecure-requests\b/, ""),
+                );
               }
+              if (pathname === "/speculation-rules.json") {
+                rulesFetchCount += 1;
+              }
+              const secPurpose = String(req.headers["sec-purpose"] ?? "");
+              if (secPurpose.includes("prefetch") || secPurpose.includes("prerender")) {
+                observedPrefetches.push({
+                  pathname,
+                  secPurpose,
+                  tags: String(req.headers["sec-speculation-tags"] ?? ""),
+                });
+              }
+              const origWriteHead = res.writeHead.bind(res);
+              res.writeHead = (statusCode, statusMessageOrHeaders, maybeHeaders) => {
+                for (const [name, value] of resolved) {
+                  res.setHeader(name, value);
+                }
+                if (typeof statusMessageOrHeaders === "object" && statusMessageOrHeaders !== null) {
+                  const merged = { ...statusMessageOrHeaders };
+                  for (const [name, value] of resolved) {
+                    for (const key of Object.keys(merged)) {
+                      if (key.toLowerCase() === name) delete merged[key];
+                    }
+                    merged[name] = value;
+                  }
+                  return origWriteHead(statusCode, merged);
+                }
+                if (typeof maybeHeaders === "object" && maybeHeaders !== null) {
+                  const merged = { ...maybeHeaders };
+                  for (const [name, value] of resolved) {
+                    for (const key of Object.keys(merged)) {
+                      if (key.toLowerCase() === name) delete merged[key];
+                    }
+                    merged[name] = value;
+                  }
+                  return origWriteHead(statusCode, statusMessageOrHeaders, merged);
+                }
+                return origWriteHead(statusCode, statusMessageOrHeaders, maybeHeaders);
+              };
               next();
             });
           },
@@ -230,7 +369,10 @@ test(
       });
       page.on("pageerror", (error) => pageErrors.push(String(error)));
       page.on("console", (msg) => {
-        if (msg.type() === "error" || /Content Security Policy|Trusted Types/i.test(msg.text())) {
+        if (
+          msg.type() === "error" ||
+          /Content Security Policy|Trusted Types|Speculation/i.test(msg.text())
+        ) {
           consoleIssues.push(`${msg.type()}: ${msg.text()}`);
         }
       });
@@ -255,6 +397,7 @@ test(
         const response = await page.goto(`${base}${route}`, { waitUntil: "load" });
         assert.equal(response.headers()["x-frame-options"], "DENY");
         assert.match(response.headers()["content-security-policy"], /frame-ancestors 'none'/);
+        assert.equal(response.headers()["speculation-rules"], '"/speculation-rules.json"');
         await page.evaluate(() => document.fonts.ready);
 
         if (route === "/") {
@@ -270,6 +413,97 @@ test(
           );
           assert.equal(await page.locator(".site-header .brand").isVisible(), true);
           assert.equal(await page.locator("h1").isVisible(), true);
+
+          // Passive page load and hover must not spend bandwidth on prefetches.
+          await page.locator('#primary-navigation a[href="/contact/"]').hover();
+          await page.waitForTimeout(350);
+          assert.equal(
+            observedPrefetches.length,
+            0,
+            `conservative speculation must not prefetch on load or hover: ${JSON.stringify(observedPrefetches)}`,
+          );
+
+          // Pressing the active page link ([aria-current="page"]) must not prefetch.
+          const homeLink = page.locator('#primary-navigation a[href="/"]');
+          const homeBox = await homeLink.boundingBox();
+          assert.ok(homeBox, "expected visible active home nav link");
+          await page.mouse.move(homeBox.x + homeBox.width / 2, homeBox.y + homeBox.height / 2);
+          await page.mouse.down();
+          await page.waitForTimeout(200);
+          await page.mouse.move(5, 5);
+          await page.mouse.up();
+          assert.equal(
+            observedPrefetches.length,
+            0,
+            `active [aria-current="page"] link must not prefetch: ${JSON.stringify(observedPrefetches)}`,
+          );
+
+          // Pressing down on a normal navigation link triggers conservative prefetch.
+          const contactLink = page.locator('#primary-navigation a[href="/contact/"]');
+          const box = await contactLink.boundingBox();
+          assert.ok(box, "expected visible /contact/ nav link");
+          await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+          await page.mouse.down();
+          await page.waitForTimeout(250);
+          // Move off before mouseup so we test prefetch without navigating yet.
+          await page.mouse.move(5, 5);
+          await page.mouse.up();
+
+          const contactPrefetch = observedPrefetches.find(
+            (entry) => entry.pathname === "/contact/",
+          );
+          assert.ok(
+            contactPrefetch,
+            `expected pointerdown on /contact/ to trigger conservative prefetch; saw ${JSON.stringify(observedPrefetches)}`,
+          );
+          assert.match(contactPrefetch.secPurpose, /\bprefetch\b/);
+          assert.doesNotMatch(contactPrefetch.secPurpose, /\bprerender\b/);
+          assert.equal(contactPrefetch.tags, '"conservative-prefetch"');
+
+          // Prefetch /rebar/ribbed/ into Chrome's live speculation cache, then
+          // navigate there via a MegaMenu factory quick-pick button and confirm
+          // the sessionStorage catalog filter handoff still applies intact.
+          await page.locator(".products-menu-trigger").click();
+          const ribbedLink = page.locator('.mega-rebar-types a[href="/rebar/ribbed/"]');
+          const ribbedBox = await ribbedLink.boundingBox();
+          assert.ok(ribbedBox, "expected visible /rebar/ribbed/ link in MegaMenu");
+          await page.mouse.move(
+            ribbedBox.x + ribbedBox.width / 2,
+            ribbedBox.y + ribbedBox.height / 2,
+          );
+          await page.mouse.down();
+          await page.waitForTimeout(250);
+          await page.mouse.move(5, 5);
+          await page.mouse.up();
+          assert.ok(
+            observedPrefetches.some((entry) => entry.pathname === "/rebar/ribbed/"),
+            `expected /rebar/ribbed/ to enter prefetch cache before handoff click; saw ${JSON.stringify(observedPrefetches)}`,
+          );
+
+          // Re-open the MegaMenu if pointerup outside light-dismissed it.
+          if (!(await page.locator(".mega-rebar-factories button").first().isVisible())) {
+            await page.locator(".products-menu-trigger").click();
+          }
+          const firstFactoryButton = page
+            .locator(".mega-rebar-factories button")
+            .first();
+          const buttonText = (await firstFactoryButton.textContent())?.trim() ?? "";
+          const expectedFactory = buttonText.replace(/^میلگرد\s+/, "");
+          assert.ok(expectedFactory.length > 0, "expected a rebar factory quick-pick button");
+
+          await Promise.all([
+            page.waitForURL("**/rebar/ribbed/"),
+            firstFactoryButton.click(),
+          ]);
+          await page.waitForLoadState("load");
+          const selectedFactory = await page
+            .getByLabel("کارخانه", { exact: true })
+            .inputValue();
+          assert.equal(
+            selectedFactory,
+            expectedFactory,
+            "MegaMenu catalog filter handoff must survive navigating to a prefetched page",
+          );
         }
 
         if (route === "/quote-process/") {
@@ -293,11 +527,15 @@ test(
         }
       }
 
+      assert.ok(
+        rulesFetchCount >= 1,
+        "Chrome must fetch /speculation-rules.json via the Speculation-Rules header",
+      );
       assert.deepEqual(pageErrors, [], `runtime errors: ${pageErrors.join("\n")}`);
       assert.deepEqual(
         consoleIssues,
         [],
-        `unexpected CSP console issues: ${consoleIssues.join("\n")}`,
+        `unexpected CSP / Speculation console issues: ${consoleIssues.join("\n")}`,
       );
       assert.deepEqual(
         violations,

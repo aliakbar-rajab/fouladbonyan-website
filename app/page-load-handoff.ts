@@ -44,6 +44,33 @@ export type CatalogFilterSelection = {
   size?: string;
 };
 
+type PrerenderableDocument = Document & { prerendering?: boolean };
+
+function isPrerenderingDocument(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    Boolean((document as PrerenderableDocument).prerendering)
+  );
+}
+
+/** True on an active browser document (false during SSR or prerendering). */
+export function isDocumentActive(): boolean {
+  return typeof window !== "undefined" && !isPrerenderingDocument();
+}
+
+/**
+ * Defer a callback until a prerendered document activates so one-shot
+ * sessionStorage handoffs written right before navigation are not missed.
+ * Returns a cleanup function (no-op on active documents).
+ */
+export function onPrerenderActivate(callback: () => void): () => void {
+  if (!isPrerenderingDocument()) return () => {};
+  document.addEventListener("prerenderingchange", callback, { once: true });
+  return () => {
+    document.removeEventListener("prerenderingchange", callback);
+  };
+}
+
 type PageLoadSlot<T> = {
   write: (value: T) => void;
   read: () => T | null;
@@ -77,7 +104,7 @@ function createPageLoadSlot<T>(
       }
     },
     read(): T | null {
-      if (typeof window === "undefined") return null;
+      if (typeof window === "undefined" || isPrerenderingDocument()) return null;
       if (pageLoadValue !== undefined) return pageLoadValue;
       pageLoadValue = parse(readAndClear());
       return pageLoadValue;
@@ -148,6 +175,7 @@ export function writeQuoteHandoff(handoff: QuoteHandoff): void {
  * Validates the product name and sanitizes dimensions.
  */
 export function takeQuoteHandoff(): QuoteHandoff | null {
+  if (isPrerenderingDocument()) return null;
   const stored = quoteSlot.read();
   if (stored) return stored;
 
@@ -218,6 +246,7 @@ export function takeCatalogFilterHandoff(
   groupId?: ProductGroupId,
   categoryId?: string,
 ): CatalogFilterSelection | null {
+  if (isPrerenderingDocument()) return null;
   if (groupId) {
     const stored = catalogFilterSlot.read();
     if (

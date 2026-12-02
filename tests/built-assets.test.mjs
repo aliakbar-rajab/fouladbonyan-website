@@ -13,6 +13,7 @@ test("production output contains required GitHub Pages files", async () => {
       "404.css",
       "_headers",
       "_redirects",
+      "speculation-rules.json",
       "robots.txt",
       "sitemap.xml",
       "manifest.webmanifest",

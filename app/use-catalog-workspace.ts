@@ -1,4 +1,10 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   getCategoryById,
   getSubcategoryLabel,
@@ -7,7 +13,11 @@ import {
   type ProductGroupId,
 } from "./category-meta";
 import { initialCategoryIdOf } from "./catalog-reader";
-import { takeCatalogFilterHandoff } from "./page-load-handoff";
+import {
+  isDocumentActive,
+  onPrerenderActivate,
+  takeCatalogFilterHandoff,
+} from "./page-load-handoff";
 import type { CatalogViewRequest } from "./catalog-types";
 import {
   isDirectCatalogRoute,
@@ -175,22 +185,46 @@ export function useCatalogWorkspace({
   );
   const [isSearching, setIsSearching] = useState(false);
 
-  const [activeViewRequest, setActiveViewRequest] = useState<CatalogViewRequest>(
-    () => {
-      const targetCategoryId =
-        route.subcategory ??
-        (route.category ? initialCategoryIdOf(route.category) : undefined);
-      const initialFilter = takeCatalogFilterHandoff(
-        route.category,
-        targetCategoryId,
-      );
-      return {
-        requestId: 0,
-        categoryId: targetCategoryId,
-        factory: initialFilter?.factory,
-        size: initialFilter?.size,
-      };
-    },
+  const initialTargetCategoryId =
+    route.subcategory ??
+    (route.category ? initialCategoryIdOf(route.category) : undefined);
+
+  // Reading sessionStorage / URL handoffs via useSyncExternalStore keeps the
+  // initial hydration pass identical to prerendered HTML (preventing React
+  // hydration mismatch #418) and defers consumption until prerendering activates.
+  const isClientActive = useSyncExternalStore(
+    onPrerenderActivate,
+    isDocumentActive,
+    () => false,
+  );
+
+  const initialHandoff = useMemo(
+    () =>
+      isClientActive
+        ? takeCatalogFilterHandoff(route.category, initialTargetCategoryId)
+        : null,
+    [isClientActive, route.category, initialTargetCategoryId],
+  );
+
+  const [overrideViewRequest, setOverrideViewRequest] =
+    useState<CatalogViewRequest | null>(null);
+
+  const baseRequestId = initialHandoff ? 1 : 0;
+
+  const activeViewRequest: CatalogViewRequest = useMemo(
+    () =>
+      overrideViewRequest ?? {
+        requestId: baseRequestId,
+        categoryId: initialTargetCategoryId,
+        factory: initialHandoff?.factory,
+        size: initialHandoff?.size,
+      },
+    [
+      overrideViewRequest,
+      baseRequestId,
+      initialTargetCategoryId,
+      initialHandoff,
+    ],
   );
 
   // Search generation token to discard stale async responses and prevent race conditions
@@ -297,14 +331,14 @@ export function useCatalogWorkspace({
       setSearchStatusMessage("");
       setIsSearching(false);
       setActiveGroup(groupId);
-      setActiveViewRequest((current) => ({
-        requestId: current.requestId + 1,
+      setOverrideViewRequest((current) => ({
+        requestId: (current?.requestId ?? baseRequestId) + 1,
         categoryId: view?.categoryId ?? initialCategoryIdOf(groupId),
         factory: view?.factory,
         size: view?.size,
       }));
     },
-    [],
+    [baseRequestId],
   );
 
   const clearSearch = useCallback(() => {
@@ -356,8 +390,8 @@ export function useCatalogWorkspace({
 
       if (evaluation.matchedGroups.length > 0) {
         setActiveGroup(evaluation.selectedGroupId);
-        setActiveViewRequest((current) => ({
-          requestId: current.requestId + 1,
+        setOverrideViewRequest((current) => ({
+          requestId: (current?.requestId ?? baseRequestId) + 1,
           categoryId: evaluation.suggestedViewRequest?.categoryId ?? "",
           factory: evaluation.suggestedViewRequest?.factory,
           size: evaluation.suggestedViewRequest?.size,
@@ -366,7 +400,7 @@ export function useCatalogWorkspace({
 
       return evaluation.matchedGroups.length > 0;
     },
-    [searchInput, searchLoader, clearSearch],
+    [searchInput, searchLoader, clearSearch, baseRequestId],
   );
 
   const selectTab = useCallback(

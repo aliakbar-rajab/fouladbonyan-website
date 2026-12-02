@@ -390,3 +390,62 @@ test("mobile navigation drawer uses modal <dialog> without mutating body overflo
   assert.equal(toggle.getAttribute("aria-expanded"), "false");
   assert.equal(document.body.style.overflow, "");
 });
+
+test("F-06: MegaMenu group switcher links opt out of speculation and catalog filter handoff survives prerender activation", async () => {
+  addRoot();
+  renderPage();
+  await settle();
+
+  const groupSwitcherLinks = document.querySelectorAll(".mega-group-link");
+  assert.ok(groupSwitcherLinks.length > 0, "expected MegaMenu group switcher links");
+  for (const link of groupSwitcherLinks) {
+    assert.equal(
+      link.hasAttribute("data-no-speculate"),
+      true,
+      "MegaMenu group switcher links must carry data-no-speculate so tab switches do not prefetch pages",
+    );
+  }
+
+  cleanup();
+  document.getElementById("root")?.remove();
+
+  const catalog = await loadGroupCatalog("rebar");
+  const ribbed = catalog.categories.find((category) => category.id === "ribbed");
+  const factory = ribbed.filters.factories[0];
+  assert.ok(factory, "test fixture requires at least one rebar factory");
+
+  let prerendering = true;
+  Object.defineProperty(document, "prerendering", {
+    configurable: true,
+    get: () => prerendering,
+  });
+
+  try {
+    window.history.replaceState({}, "", "/rebar/ribbed/");
+    addRoot("rebar", "ribbed");
+    renderPage();
+    await settle();
+
+    await waitFor(() => {
+      assert.equal(screen.getByLabelText("کارخانه").value, "");
+    });
+
+    // Simulate clicking a MegaMenu factory quick-pick right before activation.
+    window.sessionStorage.setItem(
+      CATALOG_FILTER_HANDOFF_KEY,
+      JSON.stringify({ groupId: "rebar", categoryId: "ribbed", factory }),
+    );
+    await act(async () => {
+      prerendering = false;
+      document.dispatchEvent(new window.Event("prerenderingchange"));
+    });
+    await settle();
+
+    await waitFor(() => {
+      assert.equal(screen.getByLabelText("کارخانه").value, factory);
+    });
+    assert.equal(window.sessionStorage.getItem(CATALOG_FILTER_HANDOFF_KEY), null);
+  } finally {
+    delete document.prerendering;
+  }
+});

@@ -351,6 +351,7 @@ export function MegaMenu({
                   key={group.id}
                   className={`mega-group-link${shownProduct === group.id ? " is-active" : ""}`}
                   aria-current={shownProduct === group.id ? "true" : undefined}
+                  data-no-speculate=""
                   onClick={(event) => {
                     /*
                      * These switch which group the open panel is showing, so a

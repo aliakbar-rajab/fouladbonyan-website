@@ -166,6 +166,9 @@ export default function App({
                               ? "page"
                               : undefined
                           }
+                          data-no-speculate={
+                            workspace.search.isActive ? "" : undefined
+                          }
                           key={group.id}
                           onClick={(event) => {
                             workspace.selectTab(group.id, event);

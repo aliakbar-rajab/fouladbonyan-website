@@ -1,0 +1,23 @@
+{
+  "prefetch": [
+    {
+      "tag": "conservative-prefetch",
+      "where": {
+        "and": [
+          { "href_matches": "/*" },
+          { "not": { "href_matches": "/api" } },
+          { "not": { "href_matches": "/api/*" } },
+          { "not": { "href_matches": "/cdn-cgi" } },
+          { "not": { "href_matches": "/cdn-cgi/*" } },
+          { "not": { "href_matches": "/*\\?(.+)" } },
+          { "not": { "selector_matches": "[data-no-speculate]" } },
+          { "not": { "selector_matches": "[data-no-prerender]" } },
+          { "not": { "selector_matches": "[rel~=nofollow]" } },
+          { "not": { "selector_matches": "[aria-current=page]" } },
+          { "not": { "selector_matches": "[download]" } }
+        ]
+      },
+      "eagerness": "conservative"
+    }
+  ]
+}
