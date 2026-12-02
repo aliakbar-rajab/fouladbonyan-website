@@ -50,10 +50,6 @@
   --glass-blur: blur(16px);
   --glass-blur-lg: blur(24px);
 
-  /* The image itself is the panel: one continuous, molded printer-like edge. */
-  --hero-bevel: clamp(12px, 1.4vw, 18px);
-  --hero-backdrop: #17171b;
-
   /*
    * Header tokens. On :root, not `.site-header`, because `.header-nav` reads
    * them too and is a sibling of `.site-header`, not a descendant -- custom
@@ -174,7 +170,7 @@ noscript {
   padding: 0 !important;
   margin: -1px !important;
   overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
   white-space: nowrap !important;
   border: 0 !important;
 }
@@ -199,22 +195,17 @@ noscript {
 /* Responsive overrides for this module's own rules. */
 
 @media (max-width: 900px) {
-  :root {
-    --hero-bevel: 14px;
-  }
-
   html {
     scroll-padding-top: 4.75rem;
   }
 
   body {
-    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+    padding-block-end: calc(4rem + env(safe-area-inset-bottom));
   }
 }
 
 @media (max-width: 640px) {
   :root {
     --shell-gutter: 1.25rem;
-    --hero-bevel: 11px;
   }
 }

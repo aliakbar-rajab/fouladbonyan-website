@@ -352,9 +352,7 @@ export function FactoryPriceCardList({
                               aria-label={`جزئیات ${row.title}`}
                               onClick={() => onToggleRow(row.id)}
                             >
-                              <ChevronDownIcon
-                                className={expanded ? "is-expanded" : undefined}
-                              />
+                              <ChevronDownIcon />
                             </button>
                           </td>
                           <td data-label="سایز">

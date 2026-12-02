@@ -9,7 +9,7 @@
 
 .info-hero {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
   padding-block: clamp(3rem, 7vw, 5.5rem);
   background:
     linear-gradient(105deg, rgb(19 20 23 / 94%), rgb(59 59 62 / 70%)),
@@ -173,10 +173,9 @@
 /*
  * Quote page: a slim band instead of the full hero. The page is a tool and is
  * linked as #quote-form, so the band carries the title and the four steps and
- * gets out of the way. Two classes so quote-print.css's narrow-screen
- * `.info-hero` padding, which loads later, does not undo it.
+ * gets out of the way.
  */
-.info-hero.info-hero--slim {
+.info-hero--slim {
   padding-block: clamp(1.4rem, 3vw, 2.1rem) clamp(1.6rem, 3.4vw, 2.4rem);
 }
 
@@ -262,7 +261,7 @@
   line-height: 1.6;
 }
 
-.info-content.quote-content {
+.quote-content {
   display: block;
   padding-block: clamp(1.1rem, 2.6vw, 1.75rem) clamp(2.5rem, 5vw, 4rem);
 }
@@ -274,6 +273,14 @@
 }
 
 @media (max-width: 640px) {
+  .info-hero:not(.info-hero--slim) {
+    padding-block: 2.75rem;
+  }
+
+  .info-content:not(.quote-content) {
+    padding-block: 2rem 6rem;
+  }
+
   .quote-steps {
     gap: 0.45rem;
     margin-top: 1rem;

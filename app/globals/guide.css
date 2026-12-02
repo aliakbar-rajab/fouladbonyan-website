@@ -28,6 +28,7 @@
 
 .guide-table {
   width: 100%;
+  min-width: 740px;
   border-collapse: collapse;
   font-size: 0.95rem;
   text-align: start;

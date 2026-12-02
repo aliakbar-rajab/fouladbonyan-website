@@ -73,7 +73,7 @@ export function SiteHeader({
       <div className="header-sentinel" ref={sentinelRef} aria-hidden="true" />
 
       <header
-        className={`site-header${compact ? " is-compact" : ""}${mobileNavOpen ? " is-nav-open" : ""}`}
+        className={`site-header${compact ? " is-compact" : ""}`}
         id="top"
       >
         <LightPillar />
@@ -126,7 +126,7 @@ export function SiteHeader({
         stuck while its own parent's box is still in the scrollport, and the
         identity band above is short. Sitting here instead, its containing
         block is the page-spanning wrapper around header+main+footer, so it
-        stays stuck for the whole scroll. `.site-header.is-nav-open` (a
+        stays stuck for the whole scroll. `.site-header:has(.nav-toggle[aria-expanded="true"])` (a
         sibling selector, since this is no longer a descendant) still finds
         it for the mobile drawer. The quote CTA sits beside the navigation
         rather than in the bar: it is the one solid yellow element on the

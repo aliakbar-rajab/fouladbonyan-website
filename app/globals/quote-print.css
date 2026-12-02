@@ -19,6 +19,12 @@
   border-top: 1px solid #b9b9b9;
 }
 
+.quote-result .quote-document {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
 .quote-document-actions {
   display: flex;
   align-items: center;
@@ -81,7 +87,7 @@
 
 .inv-pages-frame {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .inv-pages {
@@ -369,7 +375,7 @@
 
 .inv-meta .inv-input {
   width: 34mm;
-  text-align: left;
+  text-align: end;
   font-size: calc(9.2pt * var(--doc-font-scale));
   font-weight: 400;
   color: var(--ink);
@@ -392,9 +398,10 @@
 }
 
 .inv-card {
+  min-width: 0;
   border: 1px solid var(--line);
   border-radius: 2.5mm;
-  overflow: hidden;
+  overflow: clip;
   background: var(--paper);
 }
 
@@ -463,7 +470,7 @@
 .inv-table-frame {
   border: 1px solid var(--line);
   border-radius: 2mm;
-  overflow: hidden;
+  overflow: clip;
   break-inside: avoid;
   margin-bottom: var(--rhythm-summary-gap);
 }
@@ -606,7 +613,6 @@
 
 .inv-summary {
   display: grid;
-  direction: ltr;
   column-gap: 4mm;
   row-gap: 1.4mm;
   align-items: stretch;
@@ -615,28 +621,28 @@
 }
 
 .orientation-landscape .inv-summary {
-  grid-template-columns: var(--totals-span) 1fr var(--sig-w) var(--sig-w);
+  grid-template-columns: var(--sig-w) var(--sig-w) 1fr var(--totals-span);
   grid-template-areas:
-    "totals notes buyer seller"
-    "words  notes buyer seller";
+    "seller buyer notes totals"
+    "seller buyer notes words";
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
 .inv-totals { grid-area: totals; }
-.inv-amount-words { grid-area: words; direction: rtl; }
+.inv-amount-words { grid-area: words; }
 .inv-notes { grid-area: notes; }
 .inv-signature-buyer { grid-area: buyer; }
 .inv-signature-seller { grid-area: seller; }
 
 .inv-totals {
-  direction: rtl;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   background: var(--band-grad);
   color: var(--band-ink);
   border: var(--edge) solid var(--ink);
   border-radius: 2.5mm;
-  overflow: hidden;
+  overflow: clip;
   padding-top: 0;
 }
 
@@ -664,7 +670,7 @@
 .inv-totals strong {
   flex: 1 1 auto;
   min-width: 0;
-  text-align: left;
+  text-align: end;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
@@ -710,7 +716,7 @@
   color: var(--accent-ink);
   min-height: var(--rhythm-payable);
   padding-block: 1.8mm;
-  border-top: var(--edge) solid var(--ink) !important;
+  border-top: var(--edge) solid var(--ink);
 }
 
 .inv-totals .inv-total-final > span {
@@ -726,7 +732,6 @@
 }
 
 .inv-notes {
-  direction: rtl;
   display: flex;
   flex-direction: column;
   gap: 0.5mm;
@@ -750,13 +755,12 @@
   font-family: inherit;
   font-size: 0.92em;
   line-height: 1.55;
-  overflow: hidden;
+  overflow: clip;
 }
 
 /* ---------- Signatures ---------- */
 
 .inv-signature-block {
-  direction: rtl;
   border: 1px solid var(--line);
   border-radius: 2.5mm;
   padding: 1.1mm 2.6mm 1.4mm;
@@ -789,7 +793,7 @@
   flex: 1 1 auto;
   min-height: 0;
   position: relative;
-  overflow: hidden;
+  overflow: clip;
 }
 
 /* ---------- Footer band ---------- */
@@ -894,7 +898,7 @@
 .inv-autogrow,
 .cell-textarea {
   display: block;
-  overflow: hidden;
+  overflow: clip;
   resize: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -937,7 +941,7 @@
 .inv-totals .inv-total-final { background: #f1f1f1; }
 .inv-total-final strong { font-size: 1.62em; }
 
-.numeric-overflow { color: #a32732 !important; }
+.invoice-sheet .numeric-overflow { color: #a32732; }
 
 .print-field-value {
   display: block;
@@ -951,23 +955,23 @@
   overflow-wrap: normal;
 }
 
-.print-page .inv-no-print { display: none !important; }
+.print-page .inv-no-print { display: none; }
 
 .print-page .inv-input,
 .print-page .cell-input,
 .print-page .inv-textarea,
 .print-page .print-field-value {
-  border: 0 !important;
-  outline: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .print-page .inv-field-value { font-size: calc(9pt * var(--doc-font-scale)); font-weight: 700; }
 .print-page .inv-field { align-items: flex-start; }
 .print-page .inv-field-label { padding-top: 0; }
 .print-page .cell-input { display: block; width: 100%; }
 .print-page .cell-textarea,
-.print-page .inv-autogrow { height: auto !important; min-height: 0; overflow: visible; }
+.print-page .inv-autogrow { height: auto; min-height: 0; overflow: visible; }
 
 .invoice-sheet .inv-table .cell-input,
 .invoice-sheet .inv-table .cell-computed {
@@ -1003,22 +1007,24 @@
 .print-page-marker { margin-top: auto; padding-top: 1.5mm; border-top: 1px solid #777; color: #4b4d50; font-size: 8pt; text-align: center; }
 .print-page .print-page-number { position: absolute; inset-inline-end: 10mm; bottom: 2.5mm; color: #555; font-size: 7.5pt; }
 
-/* Natural-height measurement; see fitSheetToPage in quote-invoice-pages.ts. */
-.is-measuring-natural {
-  height: auto !important;
-  min-height: 0 !important;
-  overflow: visible !important;
-}
-
 .print-page {
-  overflow: hidden;
+  overflow: clip;
   width: var(--page-w);
   height: var(--page-h);
   min-height: var(--page-h);
   margin-inline: auto;
 }
+
+/* Natural-height measurement; see fitSheetToPage in quote-invoice-pages.ts. */
+.print-page.is-measuring-natural,
+.is-measuring-natural {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
 .print-page > * { flex-shrink: 0; }
-.print-page .numeric-overflow { color: inherit !important; }
+.invoice-sheet.print-page .numeric-overflow { color: inherit; }
 
 /*
  * The app's print clones never reach a screen, so its print rules strip them
@@ -1028,14 +1034,14 @@
  */
 @media screen {
   .inv-pages .print-page {
-    box-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 6px 18px rgb(0 0 0 / 10%) !important;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 6px 18px rgb(0 0 0 / 10%);
   }
 
   .inv-pages .print-page .inv-field-value.inv-input {
-    background-image: repeating-linear-gradient(to left, var(--line) 0 1px, transparent 1px 3px) !important;
-    background-repeat: no-repeat !important;
-    background-position: bottom left !important;
-    background-size: 100% 1px !important;
+    background-image: repeating-linear-gradient(to left, var(--line) 0 1px, transparent 1px 3px);
+    background-repeat: no-repeat;
+    background-position: bottom left;
+    background-size: 100% 1px;
   }
 }
 
@@ -1053,24 +1059,18 @@
 
 @media print {
   /*
-   * The `html` prefix buys one point of specificity over cinematic.css, which
-   * paints the dark theme onto `body` and `#fb-site` unconditionally. That
-   * sheet is the last one loaded, so at equal specificity it wins inside this
-   * block too, and the pre-invoice prints onto a black page wherever the
-   * browser is set to print background graphics.
-   *
-   * Padding is cleared too: base.css reserves room for the mobile bottom bar
-   * under 900px, and Chrome matches print media queries against the dialog's
-   * paper width (A4 or Letter, both narrower), not the @page size. That 4rem
-   * sat after the last sheet and printed as a blank trailing page.
+   * `quote-print.css` loads in `@layer print`, above `@layer theme`
+   * (cinematic.css) and `@layer base` (base.css), so plain `body` and
+   * `#fb-site` reset the dark theme backgrounds and mobile bottom-bar padding
+   * without specificity hacks.
    */
-  html body {
+  body {
     margin: 0;
     padding: 0;
     background: #fff;
   }
 
-  html #fb-site {
+  #fb-site {
     background: #fff;
   }
 
@@ -1087,7 +1087,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
+    overflow: clip;
     break-after: page;
   }
 
@@ -1099,14 +1099,15 @@
     display: flex;
     margin: 0;
     flex-shrink: 0;
-    box-shadow: none !important;
+    box-shadow: none;
   }
 
-  .inv-field-value.inv-input { background-image: none !important; }
+  .inv-pages .print-page .inv-field-value.inv-input,
+  .inv-field-value.inv-input { background-image: none; }
   .inv-head,
-  .inv-footer { background: #fff !important; }
+  .inv-footer { background: #fff; }
   .print-page.header-gray .inv-head,
-  .print-page.header-gray .inv-footer { background: #e4e4e4 !important; }
+  .print-page.header-gray .inv-footer { background: #e4e4e4; }
   .inv-amount-words.is-empty { display: none; }
   .print-page .inv-footer.is-empty { display: none; }
 }
@@ -1125,28 +1126,6 @@
   .quote-document-action-buttons,
   .quote-document-action-buttons .prepared-actions,
   .quote-document-action-buttons .prepared-actions > * {
-    width: 100%;
-  }
-
-  .info-hero {
-    padding-block: 2.75rem;
-  }
-
-  .info-content {
-    padding-block: 2rem 6rem;
-  }
-
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .form-wide {
-    grid-column: auto;
-  }
-
-
-  .form-submit,
-  .prepared-actions > * {
     width: 100%;
   }
 }

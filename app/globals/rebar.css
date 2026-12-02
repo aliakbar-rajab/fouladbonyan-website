@@ -21,6 +21,7 @@
 
 .rebar-kind-tabs button,
 .rebar-kind-tabs a {
+  min-height: 3.3rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -41,35 +42,28 @@
   font-weight: 900;
 }
 
-.rebar-kind-tabs button:hover,
-.rebar-kind-tabs a:hover {
-  border-color: #aaaab4;
-}
-
 .rebar-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 18.5rem;
+  grid-template-columns: 18.5rem minmax(0, 1fr);
   align-items: start;
   gap: 1.25rem;
-  direction: ltr;
 }
 
 .rebar-main,
 .rebar-sidebar {
   min-width: 0;
-  direction: rtl;
-}
-
-.rebar-main {
-  grid-column: 1;
-  grid-row: 1;
 }
 
 .rebar-sidebar {
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 1;
   display: grid;
   gap: 1rem;
+}
+
+.rebar-main {
+  grid-column: 2;
+  grid-row: 1;
 }
 
 .rebar-summary {
@@ -239,8 +233,9 @@
  */
 .factory-price-card {
   content-visibility: auto;
-  contain-intrinsic-size: auto 48rem;
-  overflow: hidden;
+  contain-intrinsic-block-size: auto 48rem;
+  min-width: 0;
+  overflow: clip;
   border: 1px solid #dedfe5;
   border-radius: 10px;
   background: var(--white);
@@ -333,12 +328,14 @@
 .rebar-price-table {
   width: 100%;
   min-width: 680px;
+  border-collapse: collapse;
   table-layout: fixed;
 }
 
 .rebar-price-table th,
 .rebar-price-table td {
   padding: 0.8rem 0.65rem;
+  border-bottom: 1px solid #e7e7ea;
   text-align: center;
 }
 
@@ -346,6 +343,11 @@
   background: #f7f7f8;
   color: #696a73;
   font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.rebar-price-table tbody tr:last-child > * {
+  border-bottom: 0;
 }
 
 .rebar-price-table thead th:first-child {
@@ -431,16 +433,6 @@
   tr.rebar-row-group:nth-child(even of .rebar-row-group)
   td {
   border-bottom-color: #e2e5ea;
-  color: #4a4d57;
-}
-
-.rebar-price-table tbody tr.is-dark-row .row-expand-cell button,
-.rebar-price-table
-  tbody
-  tr.rebar-row-group:nth-child(even of .rebar-row-group)
-  .row-expand-cell
-  button {
-  color: #30313a;
 }
 
 .rebar-price-table tbody tr.is-dark-row .row-expand-cell button:hover,
@@ -476,56 +468,34 @@
   font-weight: 900;
 }
 
-.rebar-price-table tbody tr.is-dark-row .row-price,
-.rebar-price-table
-  tbody
-  tr.rebar-row-group:nth-child(even of .rebar-row-group)
-  .row-price {
-  color: #30313c;
-}
-
 .rebar-price-table .row-price small {
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 500;
 }
 
-.rebar-price-table tbody tr.is-dark-row .row-price small,
-.rebar-price-table
-  tbody
-  tr.rebar-row-group:nth-child(even of .rebar-row-group)
-  .row-price
-  small {
-  color: var(--muted);
-}
-
-.rebar-price-table .row-price.is-call,
-.rebar-price-table tbody tr.is-dark-row .row-price.is-call,
-.rebar-price-table
-  tbody
-  tr.rebar-row-group:nth-child(even of .rebar-row-group)
-  .row-price.is-call {
+.rebar-price-table .row-price.is-call {
   color: #875900;
   font-size: 0.77rem;
   white-space: nowrap;
 }
 
-.row-change {
-  color: #576079 !important;
+.rebar-price-table tbody td.row-change {
+  color: #576079;
   font-weight: 800;
 }
 
-.row-change.is-up {
-  color: #ce324b !important;
+.rebar-price-table tbody td.row-change.is-up {
+  color: #ce324b;
 }
 
-.row-change.is-down {
-  color: #0d7a4a !important;
+.rebar-price-table tbody td.row-change.is-down {
+  color: #0d7a4a;
 }
 
-.row-change.is-unverified,
-.row-change.is-mixed {
-  color: #875900 !important;
+.rebar-price-table tbody td.row-change.is-unverified,
+.rebar-price-table tbody td.row-change.is-mixed {
+  color: #875900;
 }
 
 .catalog-load-state {
@@ -606,7 +576,8 @@
 .calculator-card,
 .price-source-card,
 .rebar-contact-card {
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
   border: 1px solid #dedfe5;
   border-radius: 10px;
   background: var(--white);
@@ -893,7 +864,7 @@
 
 @media (max-width: 1080px) {
   .rebar-layout {
-    grid-template-columns: minmax(0, 1fr) 16rem;
+    grid-template-columns: 16rem minmax(0, 1fr);
   }
 
   .factory-price-card > header {
@@ -919,7 +890,6 @@
     gap: 0.45rem;
     padding-bottom: 0.3rem;
     scroll-snap-type: x proximity;
-    -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
   }
 
@@ -964,7 +934,7 @@
     align-items: end;
   }
 
-  .filter-card.is-mobile-open .filter-fields {
+  .filter-card:has(.filter-card-toggle[aria-expanded="true"]) .filter-fields {
     display: grid;
   }
 
@@ -1133,8 +1103,11 @@
     display: grid;
     align-content: center;
     padding: 0.5rem 0.65rem;
-    border-inline-end: 0;
     text-align: start;
+  }
+
+  .rebar-price-table tbody tr.rebar-row-group td:not(.row-expand-cell) {
+    border-inline-end: 0;
   }
 
   .rebar-price-table tbody tr.rebar-row-group td::before {
@@ -1146,19 +1119,15 @@
     margin-bottom: 0.15rem;
   }
 
-  .rebar-price-table tbody tr.rebar-row-group.is-dark-row td::before {
-    color: #5f626d;
-  }
-
   .rebar-row-group .row-expand-cell {
     grid-column: 1;
     grid-row: 1 / 4;
-    border-inline-end: 1px solid #e5e5e9 !important;
+    border-inline-end: 1px solid #e5e5e9;
     border-bottom: 0;
   }
 
   .rebar-price-table tbody tr.rebar-row-group.is-dark-row .row-expand-cell {
-    border-inline-end-color: #e2e5ea !important;
+    border-inline-end-color: #e2e5ea;
   }
 
   .rebar-price-table tbody tr.rebar-row-group td.row-expand-cell::before,
@@ -1223,7 +1192,8 @@
 
   .rebar-price-table tbody tr.rebar-detail-row {
     display: block;
-    overflow: hidden;
+    min-width: 0;
+    overflow: clip;
     border: 1px solid #e2e2e6;
     border-radius: 9px;
     background: #f8f8fa;
@@ -1425,7 +1395,7 @@
 }
 
 .subcategory-guide-card {
-  overflow: hidden;
+  overflow: clip;
   min-width: 0;
   max-width: 100%;
   border: 1px solid #dedfe5;

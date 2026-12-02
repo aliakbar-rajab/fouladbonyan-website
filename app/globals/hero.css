@@ -12,34 +12,8 @@
   display: grid;
   align-items: center;
   isolation: isolate;
-  overflow: hidden;
+  overflow: clip;
   color: var(--white);
-}
-
-/*
- * On desktop, the home carousel hero fills exactly what the header leaves
- * behind, so the first screen shows a complete header and a complete hero
- * with no scroll. --header-total-h (base.css) is the header's own desktop
- * footprint, so the two can never drift apart. Scoped to the plain carousel
- * hero, not `.hero-category`: the category hero carries a breadcrumb and a
- * longer intro and was never part of this fit-to-viewport request.
- */
-@media (min-width: 901px) {
-  .hero:not(.hero-category) {
-    min-height: calc(100dvh - var(--header-total-h));
-  }
-}
-
-/* Shorter desktop screens (common 1366x768 laptops) get tighter hero copy
-   instead of the hero spilling past the viewport. */
-@media (min-width: 901px) and (max-height: 820px) {
-  .hero:not(.hero-category) .hero-content {
-    padding-block: 3.25rem 5.5rem;
-  }
-
-  .hero:not(.hero-category) h1 {
-    font-size: clamp(1.9rem, 3.4vw, 3.2rem);
-  }
 }
 
 /*
@@ -113,24 +87,10 @@
   transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
 }
 
-.hero-actions a:first-child {
-  border-color: rgba(255, 255, 255, 0.4);
-  background: linear-gradient(135deg, var(--brand-yellow) 0%, #e09e00 100%);
-  color: var(--ink);
-  box-shadow: 0 6px 20px rgba(246, 181, 0, 0.35);
-}
-
-.hero-actions a:first-child:hover {
-  background: linear-gradient(135deg, #ffc82d 0%, var(--brand-yellow) 100%);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 26px rgba(246, 181, 0, 0.48);
-}
-
 .hero-actions a:hover,
 .hero-actions button:hover {
   border-color: var(--brand-yellow);
   transform: translateY(-2px);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
 }
 
 .hero-actions .hero-price-jump {
@@ -154,14 +114,6 @@
   color: var(--white);
   cursor: pointer;
   transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-}
-
-.carousel-controls > button:hover {
-  border-color: var(--brand-yellow);
-  background: var(--brand-yellow);
-  color: var(--ink);
-  box-shadow: 0 4px 18px rgba(246, 181, 0, 0.4);
-  transform: translateY(-1px);
 }
 
 .carousel-dots {

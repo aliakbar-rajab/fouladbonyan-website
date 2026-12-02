@@ -49,7 +49,7 @@ export function CatalogFilterSidebar({
       className="rebar-sidebar"
       aria-label={`فیلترهای قیمت ${catalog.label}`}
     >
-      <section className={mobileFiltersOpen ? "filter-card is-mobile-open" : "filter-card"}>
+      <section className="filter-card">
         <header>
           <h3>فیلترها</h3>
           {activeFilterCount ? (

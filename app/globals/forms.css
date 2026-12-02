@@ -141,7 +141,7 @@
 
 .copy-status {
   min-height: 1.8rem;
-  margin-bottom: 0 !important;
+  margin-block-end: 0;
   font-size: 0.85rem;
   font-weight: 800;
 }
@@ -280,6 +280,17 @@
 .quote-qty-control {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 5.5rem;
+  border-radius: 10px;
+}
+
+.quote-qty-control:has(:focus-visible) {
+  box-shadow: 0 0 0 3px var(--qs-focus);
+}
+
+.quote-sheet .quote-qty-control :is(input, select):focus-visible {
+  position: relative;
+  z-index: 1;
+  box-shadow: none;
 }
 
 .quote-sheet .quote-qty-control input {
@@ -525,7 +536,7 @@
     width: 1px;
     height: 1px;
     overflow: hidden;
-    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
     white-space: nowrap;
   }
 
@@ -599,7 +610,7 @@
 
 .quote-summary {
   min-width: 0;
-  overflow: hidden;
+  overflow: clip;
   border: 1px solid var(--qs-dark-line);
   border-radius: 16px;
   background: var(--qs-dark);
@@ -820,12 +831,6 @@
   background: #fff;
 }
 
-.quote-result .quote-document {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
 .quote-dock {
   display: none;
 }
@@ -915,6 +920,21 @@
     background: linear-gradient(135deg, #ffc42e 0%, var(--brand-yellow) 55%, #e09f00 100%);
     color: var(--ink);
     font-weight: 900;
+  }
+}
+
+@media (max-width: 640px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-wide {
+    grid-column: auto;
+  }
+
+  .form-submit,
+  .prepared-actions > * {
+    width: 100%;
   }
 }
 

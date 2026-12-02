@@ -1,81 +1,3 @@
-
-
-.products {
-  background-color: #3b3b3e;
-}
-
-.products {
-  position: relative;
-  isolation: isolate;
-  padding-block-end: clamp(4rem, 8vw, 7rem);
-}
-
-/*
- * Same idea as .about below: the diamond-plate texture lives on its own
- * layer, masked to dissolve into the section's flat colour before the box
- * edge, so it eases into .prices' solid tone instead of stopping dead.
- * Sits behind the hero ramp (z-index 0 vs 1) so that overlay still reads
- * on top where the two layers share the top of the section.
- */
-.products::after {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  background-image: linear-gradient(180deg, transparent 0%, rgb(59 59 62 / 40%) 100%);
-  pointer-events: none;
-}
-
-.products > .shell {
-  position: relative;
-  z-index: 2;
-}
-
-/*
- * Section right under the hero. It opens on the same colour as the hero
- * backdrop, so there is no edge to see, then eases the plate in over a long
- * ramp. The extra top padding keeps the heading clear of the panel's shadow.
- */
-.hero-frame + .products {
-  position: relative;
-  z-index: 1;
-  padding-block-start: clamp(4rem, 8vw, 7rem);
-}
-
-.hero-frame + .products::before {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  inset-block-start: 0;
-  inset-inline: 0;
-  height: clamp(9rem, 20vw, 15rem);
-  background: linear-gradient(
-    180deg,
-    var(--hero-backdrop) 0%,
-    var(--hero-backdrop) 12%,
-    rgb(23 23 27 / 88%) 26%,
-    rgb(23 23 27 / 68%) 42%,
-    rgb(23 23 27 / 44%) 58%,
-    rgb(23 23 27 / 24%) 74%,
-    rgb(23 23 27 / 9%) 88%,
-    transparent 100%
-  );
-  pointer-events: none;
-}
-
-.hero-frame + .products > .shell {
-  position: relative;
-  z-index: 2;
-}
-
-.products .section-heading h2 {
-  color: var(--white);
-}
-
-.products .section-heading p {
-  color: #e1e1e4;
-}
-
 .section-heading > span {
   display: inline-flex;
   align-items: center;
@@ -143,17 +65,11 @@
 .site-search {
   max-width: 34rem;
   display: flex;
-  overflow: hidden;
+  overflow: clip;
   margin-bottom: 1.1rem;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   transition: border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
-}
-
-.site-search:focus-within {
-  border-color: var(--brand-yellow);
-  background: rgb(16 16 20 / 70%);
-  box-shadow: 0 0 0 3px var(--brand-yellow-glow);
 }
 
 .site-search input {
@@ -172,16 +88,6 @@
   font-weight: 900;
   cursor: pointer;
   transition: background 0.2s ease;
-}
-
-.site-search button:hover:not(:disabled) {
-  background: #ffc41f;
-}
-
-.site-search button:disabled {
-  background: #8c7a45;
-  color: rgb(34 34 38 / 70%);
-  cursor: progress;
 }
 
 .search-status {
@@ -239,19 +145,6 @@
   transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.product-tabs a:hover,
-.product-tabs button:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--brand-yellow);
-}
-
-.product-tabs [aria-current="page"] {
-  background: linear-gradient(135deg, var(--brand-yellow) 0%, #e29e00 100%) !important;
-  color: var(--ink) !important;
-  box-shadow: 0 4px 14px rgba(246, 181, 0, 0.35);
-  font-weight: 900;
-}
-
 .product-panel {
   border: 1px solid var(--glass-dark-border);
   border-top: 0;
@@ -303,15 +196,6 @@
   color: #8e9098;
   font-size: 0.75rem;
   user-select: none;
-}
-
-/* Category Hero */
-.hero-category-intro {
-  max-width: 780px !important;
-  margin-top: 1.2rem !important;
-  color: #e5e5e8 !important;
-  font-size: clamp(0.95rem, 1.5vw, 1.1rem) !important;
-  line-height: 1.85 !important;
 }
 
 /* Steel Price Overview on Homepage */
@@ -464,22 +348,6 @@
   white-space: nowrap;
 }
 
-.overview-status-badge.is-up {
-  background: rgba(46, 204, 113, 0.15);
-  color: #2ecc71;
-}
-
-.overview-status-badge.is-down {
-  background: rgba(231, 76, 60, 0.15);
-  color: #e74c3c;
-}
-
-.overview-status-badge.is-unverified,
-.overview-status-badge.is-mixed {
-  background: rgba(246, 181, 0, 0.16);
-  color: #ffd45d;
-}
-
 .overview-action-link {
   min-height: 2.75rem;
   display: inline-flex;
@@ -491,12 +359,6 @@
   font-weight: 800;
   white-space: nowrap;
   transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
-}
-
-.overview-action-link:hover {
-  background: var(--brand-yellow);
-  color: var(--ink);
-  transform: translateY(-1px);
 }
 
 .overview-mobile-cards {
@@ -556,42 +418,49 @@
   overflow-x: auto;
 }
 
-table {
-  width: 100%;
-  min-width: 740px;
-  border-collapse: collapse;
-}
+/*
+ * Scoped to the price workspace and bounded before `.invoice-sheet` so base
+ * data-table styling never leaks into the printed pre-invoice or editorial
+ * tables outside `.prices`.
+ */
+@scope (.prices) to (.invoice-sheet) {
+  table {
+    width: 100%;
+    min-width: 740px;
+    border-collapse: collapse;
+  }
 
-th,
-td {
-  padding: 1rem;
-  border-bottom: 1px solid #e7e7ea;
-  text-align: start;
-}
+  th,
+  td {
+    padding: 1rem;
+    border-bottom: 1px solid #e7e7ea;
+    text-align: start;
+  }
 
-thead th {
-  background: #eeeeef;
-  color: #45454a;
-  font-size: 0.83rem;
-  font-weight: 900;
-}
+  thead th {
+    background: #eeeeef;
+    color: #45454a;
+    font-size: 0.83rem;
+    font-weight: 900;
+  }
 
-tbody th {
-  color: var(--brand-dark);
-  font-size: 0.96rem;
-}
+  tbody th {
+    color: var(--brand-dark);
+    font-size: 0.96rem;
+  }
 
-tbody td {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
+  tbody td {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
 
-tbody tr:last-child > * {
-  border-bottom: 0;
-}
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
 
-tbody tr:hover {
-  background: #fffbef;
+  tbody tr:hover {
+    background: #fffbef;
+  }
 }
 
 .empty-state a {
