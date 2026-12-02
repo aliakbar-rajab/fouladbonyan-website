@@ -22,6 +22,14 @@ export function isRecord(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+function isHttpsUrl(value) {
+  return (
+    typeof value === "string" &&
+    value.startsWith("https://") &&
+    URL.canParse(value)
+  );
+}
+
 function assert(condition, message) {
   if (!condition) throw new Error(`داده قیمت نامعتبر است: ${message}`);
 }
@@ -94,8 +102,7 @@ function validateCategory(category, location) {
   // never reaches markup), so it gets the same scheme check as sourceHome
   // rather than just a non-empty-string check.
   assert(
-    typeof category.sourceUrl === "string" &&
-      /^https:\/\//.test(category.sourceUrl),
+    isHttpsUrl(category.sourceUrl),
     `${location}.sourceUrl معتبر نیست`,
   );
   assert(Array.isArray(category.factories), `${location}.factories آرایه نیست`);
@@ -171,14 +178,14 @@ function validateCategory(category, location) {
   const filterFactories = new Set(category.filters.factories);
   assert(
     factoryNames.size === filterFactories.size &&
-      [...factoryNames].every((name) => filterFactories.has(name)),
+      factoryNames.isSubsetOf(filterFactories),
     `${location}.filters.factories با گروه‌ها همخوان نیست`,
   );
   const rowSizes = new Set(rows.map((row) => row.size).filter(Boolean));
   const filterSizes = new Set(category.filters.sizes);
   assert(
     rowSizes.size === filterSizes.size &&
-      [...rowSizes].every((size) => filterSizes.has(size)),
+      rowSizes.isSubsetOf(filterSizes),
     `${location}.filters.sizes با ردیف‌ها همخوان نیست`,
   );
   validateSummary(category.summary, location, rows);
@@ -196,8 +203,7 @@ function validateEnvelope(payload, location) {
     `${location}.sourceName خالی است`,
   );
   assert(
-    typeof payload.sourceHome === "string" &&
-      /^https:\/\//.test(payload.sourceHome),
+    isHttpsUrl(payload.sourceHome),
     `${location}.sourceHome معتبر نیست`,
   );
   assert(

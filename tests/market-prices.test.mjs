@@ -163,6 +163,8 @@ test("validateMarketPriceData rejects malformed envelopes, item counts, and item
     mutate((p) => { p.fetchedAt = "not-a-date"; }),
     mutate((p) => { p.sourceName = "   "; }),
     mutate((p) => { p.sourceUrl = "http://www.tgju.org/"; }),
+    mutate((p) => { p.sourceUrl = "https://"; }),
+    mutate((p) => { p.sourceUrl = "https://not a valid url"; }),
     mutate((p) => { p.items = "not-an-array"; }),
     mutate((p) => { p.items.pop(); }),
     mutate((p) => { p.items.push({ ...p.items[0], id: "extra" }); }),

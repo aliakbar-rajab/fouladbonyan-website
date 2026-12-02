@@ -88,7 +88,7 @@ export const IMPLAUSIBLE_PRICE_FACTOR = 10;
  * @returns {number}
  */
 function median(values) {
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = values.toSorted((a, b) => a - b);
   const middle = sorted.length >> 1;
   return sorted.length % 2
     ? sorted[middle]

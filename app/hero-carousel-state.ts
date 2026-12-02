@@ -52,9 +52,11 @@ function showOrQueue(state: CarouselState, index: number): CarouselState {
     return { ...state, active: index, queued: null };
   }
   if (state.status[index] === "failed") return state;
-  const requested = state.requested.slice();
-  requested[index] = true;
-  return { ...state, queued: index, requested };
+  return {
+    ...state,
+    queued: index,
+    requested: state.requested.with(index, true),
+  };
 }
 
 export function carouselReducer(
@@ -69,9 +71,10 @@ export function carouselReducer(
       return next === null ? state : showOrQueue(state, next);
     }
     case "settled": {
-      const status = state.status.slice();
-      status[action.index] = action.status;
-      const settled = { ...state, status };
+      const settled = {
+        ...state,
+        status: state.status.with(action.index, action.status),
+      };
       if (state.queued !== action.index) return settled;
       if (action.status === "ready") {
         return { ...settled, active: action.index, queued: null };

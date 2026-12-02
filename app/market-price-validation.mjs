@@ -10,6 +10,20 @@ function isRecord(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+function isHttpsUrl(value) {
+  if (typeof value !== "string" || !value.startsWith("https://")) {
+    return false;
+  }
+  if (typeof URL.canParse === "function") {
+    return URL.canParse(value);
+  }
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 function assert(condition, message) {
   if (!condition) throw new Error(`داده قیمت نامعتبر است: ${message}`);
 }
@@ -28,8 +42,7 @@ export function validateMarketPriceData(payload) {
     "market.sourceName خالی است",
   );
   assert(
-    typeof payload.sourceUrl === "string" &&
-      /^https:\/\//.test(payload.sourceUrl),
+    isHttpsUrl(payload.sourceUrl),
     "market.sourceUrl معتبر نیست",
   );
   assert(Array.isArray(payload.items), "market.items آرایه نیست");

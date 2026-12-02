@@ -40,7 +40,7 @@ export function CatalogFilterSidebar({
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const fetchedDate = fetchedDateFormatter.format(new Date(catalog.fetchedAt));
   const sortedSizes = useMemo(
-    () => [...category.filters.sizes].sort(compareNumericSizeValues),
+    () => category.filters.sizes.toSorted(compareNumericSizeValues),
     [category.filters.sizes],
   );
 

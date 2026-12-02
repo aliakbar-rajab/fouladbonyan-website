@@ -145,7 +145,13 @@ test("F1: validation rejects a summary that drifts from its rows", async () => {
 test("F10: sourceUrl is scheme-checked like sourceHome, since it (not sourceHome) is rendered into an href", async () => {
   const snapshot = await readJson("../app/data/catalog-prices.json");
 
-  for (const badUrl of ["javascript:alert(1)", "", "example.com"]) {
+  for (const badUrl of [
+    "javascript:alert(1)",
+    "",
+    "example.com",
+    "https://",
+    "https://not a valid url",
+  ]) {
     const tampered = structuredClone(snapshot);
     tampered.catalogs[0].categories[0].sourceUrl = badUrl;
     assert.throws(
@@ -635,6 +641,19 @@ test("catalog-behavior: computes thick-wall pipe wall thickness, semantic spec l
   assert.deepEqual(
     sortedA516.map((r) => r.specification),
     ["4", "8", "12"],
+  );
+
+  // Equal keys (including non-numeric specifications -> Infinity) preserve input order.
+  const tiedSpecs = sortFactoryRows(
+    [
+      { id: 1, size: "6*1.5", specification: "" },
+      { id: 2, size: "6*1.5", specification: "" },
+    ],
+    { groupId: "sheet", categoryId: "sheet-a516" },
+  );
+  assert.deepEqual(
+    tiedSpecs.map((r) => r.id),
+    [1, 2],
   );
 });
 

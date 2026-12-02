@@ -328,8 +328,8 @@ function toMenuGroup(
       label: category.label,
     })),
     factories: initialCategory.filters.factories.slice(0, MAX_MENU_ENTRIES),
-    sizes: [...initialCategory.filters.sizes]
-      .sort(compareNumericSizeValues)
+    sizes: initialCategory.filters.sizes
+      .toSorted(compareNumericSizeValues)
       .slice(0, MAX_MENU_ENTRIES),
   };
 }

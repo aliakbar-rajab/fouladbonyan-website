@@ -88,6 +88,12 @@ function numericSpecificationValue(row) {
   return parsed !== null ? parsed : Infinity;
 }
 
+function compareSpecificationValues(a, b) {
+  const first = numericSpecificationValue(a);
+  const second = numericSpecificationValue(b);
+  return first === second ? 0 : first - second;
+}
+
 /**
  * Deterministic numeric row ordering inside each factory card:
  * - Sheet categories (except steel-strip) order primarily by thickness then dimension.
@@ -95,32 +101,26 @@ function numericSpecificationValue(row) {
  * - All other catalogs order primarily by numeric size then specification.
  */
 export function sortFactoryRows(rows, { groupId, categoryId } = {}) {
-  return rows
-    .map((row, index) => ({ row, index }))
-    .sort((left, right) => {
-      const a = left.row;
-      const b = right.row;
-      let diff;
-
-      if (groupId === "sheet" && categoryId !== "steel-strip") {
-        diff = numericSpecificationValue(a) - numericSpecificationValue(b);
-        if (!diff) diff = compareNumericSizeValues(a.size, b.size);
-      } else if (categoryId === "hash") {
-        diff = String(a.standard ?? "").localeCompare(
+  return rows.toSorted((a, b) => {
+    if (groupId === "sheet" && categoryId !== "steel-strip") {
+      return (
+        compareSpecificationValues(a, b) ||
+        compareNumericSizeValues(a.size, b.size)
+      );
+    }
+    if (categoryId === "hash") {
+      return (
+        String(a.standard ?? "").localeCompare(
           String(b.standard ?? ""),
           "en",
-        );
-        if (!diff) diff = compareNumericSizeValues(a.size, b.size);
-      } else {
-        diff = compareNumericSizeValues(a.size, b.size);
-        if (!diff) {
-          diff = numericSpecificationValue(a) - numericSpecificationValue(b);
-        }
-      }
-
-      return diff || left.index - right.index;
-    })
-    .map((entry) => entry.row);
+        ) || compareNumericSizeValues(a.size, b.size)
+      );
+    }
+    return (
+      compareNumericSizeValues(a.size, b.size) ||
+      compareSpecificationValues(a, b)
+    );
+  });
 }
 
 const STANDARD_SPEC_LABEL_CATEGORIES = new Set([
