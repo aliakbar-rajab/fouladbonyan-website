@@ -1,7 +1,6 @@
 import { renderToString } from "react-dom/server";
 import { getHeroImageSources } from "../../app/image-utils.ts";
 import { siteConfig } from "../../app/site-config.ts";
-import { siteRedirectRoutes } from "../../app/site-page.ts";
 import { siteRouteDataset, siteRoutePath } from "../../app/site-route.ts";
 
 /**
@@ -505,12 +504,6 @@ export function buildSitemapXml({ siteUrl, rootLastmod, pages }) {
     ...pageEntries,
   ].join("\n")}\n</urlset>\n`;
 }
-
-/*
- * The noindex stubs standing at legacy or collapsed subcategory URLs. Derived
- * from site-page.ts so generated `dist/_redirects` and static stubs stay in lockstep.
- */
-export const REDIRECT_ROUTES = siteRedirectRoutes();
 
 export function buildRedirectHtml({ toUrl, targetLabel }) {
   return `<!doctype html>

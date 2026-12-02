@@ -94,5 +94,3 @@ export type CatalogViewRequest = {
   size?: string;
 };
 
-export const INITIAL_FACTORY_COUNT = 6;
-
