@@ -21,7 +21,8 @@ export function deriveWallThicknessFromSize(size) {
 
 /**
  * Parse a size string into a numeric tuple for natural ascending ordering.
- * Handles mixed fractions (`"1,1/2"` -> `[1.5]`), dimension pairs (`"83*43"` -> `[83, 43]`),
+ * Handles mixed fractions (`"1,1/2"` -> `[1.5]`), proper inch fractions
+ * (`"3/4"` -> `[0.75]`), dimension pairs (`"83*43"` -> `[83, 43]`),
  * prefixed sizes (`"عرض 50"` -> `[50]`), and symbolic widths (`"طول*2"` -> `[Infinity, 2]`).
  */
 export function parseNumericSizeParts(value) {
@@ -34,6 +35,13 @@ export function parseNumericSizeParts(value) {
     const num = Number(mixedFraction[2]);
     const den = Number(mixedFraction[3]);
     if (den > 0) return [whole + num / den];
+  }
+
+  const properFraction = ascii.match(/^(\d+)\s*\/\s*(\d+)$/);
+  if (properFraction) {
+    const num = Number(properFraction[1]);
+    const den = Number(properFraction[2]);
+    if (num > 0 && num < den) return [num / den];
   }
 
   if (/[*×xX]/.test(ascii)) {

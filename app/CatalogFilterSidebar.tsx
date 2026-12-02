@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
+import { compareNumericSizeValues } from "./catalog-behavior.mjs";
 import type { CatalogCategory, GroupCatalog } from "./catalog-types";
 import { formatPersianNumber } from "./persian-numbers.mjs";
 import { localizeCatalogValue } from "./catalog-presentation";
@@ -38,6 +39,10 @@ export function CatalogFilterSidebar({
   const fieldsId = `${baseId}-filter-fields`;
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const fetchedDate = fetchedDateFormatter.format(new Date(catalog.fetchedAt));
+  const sortedSizes = useMemo(
+    () => [...category.filters.sizes].sort(compareNumericSizeValues),
+    [category.filters.sizes],
+  );
 
   return (
     <aside
@@ -82,7 +87,7 @@ export function CatalogFilterSidebar({
             onChange={(event) => onSizeFilterChange(event.target.value)}
           >
             <option value="">همه سایزها</option>
-            {category.filters.sizes.map((size) => (
+            {sortedSizes.map((size) => (
               <option value={size} key={size}>
                 سایز {localizeCatalogValue(size)}
               </option>

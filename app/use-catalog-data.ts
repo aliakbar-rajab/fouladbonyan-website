@@ -19,18 +19,19 @@ export function useCatalogData<T, K extends string>(
   key: K,
 ): CatalogLoadState<T> {
   const initialData = load.getCached(key);
+  const hasInitialData = initialData !== undefined;
   const [loaded, setLoaded] = useState<
     (CatalogLoadState<T> & { key: K }) | null
   >(() => (initialData !== undefined ? { key, status: "ready", data: initialData } : null));
 
   useEffect(() => {
-    // Settled for this key already, either way: a "ready" result has nothing
-    // left to do, and an "error" must wait for an explicit retry (a fresh
-    // key, or a remount/reload) rather than refire itself. Without this,
-    // setLoaded({status: "error"}) on failure would change `loaded` -- a
-    // dependency of this same effect -- and refire it immediately, looping
-    // forever on a persistent failure.
-    if (loaded?.key === key) return;
+    // Settled for this key already, either via synchronous cache or async load:
+    // a cached entry or "ready" result has nothing left to do, and an "error"
+    // must wait for an explicit retry (a fresh key, or a remount/reload) rather
+    // than refire itself. Without this, setLoaded({status: "error"}) on failure
+    // would change `loaded` -- a dependency of this same effect -- and refire it
+    // immediately, looping forever on a persistent failure.
+    if (loaded?.key === key || hasInitialData) return;
     let active = true;
     load(key)
       .then((data) => {
@@ -42,7 +43,7 @@ export function useCatalogData<T, K extends string>(
     return () => {
       active = false;
     };
-  }, [load, key, loaded]);
+  }, [load, key, loaded, hasInitialData]);
 
   // A key change reads as "loading" immediately (unless initial data exists for it),
   // without a second render pass to reset the state the effect is about to replace.

@@ -17,10 +17,14 @@ const settle = () =>
 
 function Probe({ load, itemKey }) {
   const state = useCatalogData(load, itemKey);
-  return React.createElement("p", null, state.status);
+  const label =
+    state.status === "ready" && state.data?.key
+      ? `${state.status}:${state.data.key}`
+      : state.status;
+  return React.createElement("p", null, label);
 }
 
-function makeLoader(behavior) {
+function makeLoader(behavior, cachedByKey = {}) {
   const calls = [];
   const load = Object.assign(
     async (key) => {
@@ -29,7 +33,7 @@ function makeLoader(behavior) {
       if (result instanceof Error) throw result;
       return result;
     },
-    { getCached: () => undefined },
+    { getCached: (key) => (key ? cachedByKey[key] : undefined) },
   );
   return { load, calls };
 }
@@ -73,7 +77,7 @@ test("a later success for a different key is unaffected by a prior key's error",
   rerender(React.createElement(Probe, { load, itemKey: "b" }));
   await settle();
 
-  assert.equal(screen.getByText("ready").textContent, "ready");
+  assert.equal(screen.getByText("ready:b").textContent, "ready:b");
   assert.deepEqual(calls, ["a", "b"]);
 
   // Switching back to the still-failing key retries it exactly once, not in
@@ -84,4 +88,42 @@ test("a later success for a different key is unaffected by a prior key's error",
 
   assert.equal(screen.getByText("error").textContent, "error");
   assert.deepEqual(calls, ["a", "b", "a"]);
+});
+
+test("switching to another cached key renders ready immediately without calling load", async () => {
+  const { load, calls } = makeLoader(
+    (key) => ({ key }),
+    {
+      rebar: { key: "rebar" },
+      beam: { key: "beam" },
+    },
+  );
+
+  const { rerender } = render(
+    React.createElement(Probe, { load, itemKey: "rebar" }),
+  );
+  assert.equal(screen.getByText("ready:rebar").textContent, "ready:rebar");
+  await settle();
+  assert.deepEqual(calls, []);
+
+  rerender(React.createElement(Probe, { load, itemKey: "beam" }));
+  assert.equal(screen.getByText("ready:beam").textContent, "ready:beam");
+  await settle();
+  assert.deepEqual(
+    calls,
+    [],
+    "load must not be called when getCached already has data for the new key",
+  );
+
+  // Switching to an uncached key still invokes load, and returning to a cached
+  // key avoids any extra fetch.
+  rerender(React.createElement(Probe, { load, itemKey: "pipe" }));
+  await settle();
+  assert.equal(screen.getByText("ready:pipe").textContent, "ready:pipe");
+  assert.deepEqual(calls, ["pipe"]);
+
+  rerender(React.createElement(Probe, { load, itemKey: "beam" }));
+  assert.equal(screen.getByText("ready:beam").textContent, "ready:beam");
+  await settle();
+  assert.deepEqual(calls, ["pipe"]);
 });

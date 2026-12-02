@@ -1,3 +1,4 @@
+import { compareNumericSizeValues } from "./catalog-behavior.mjs";
 import {
   priceRangesByUnit,
   categoriesCrediblePricedRows,
@@ -327,7 +328,9 @@ function toMenuGroup(
       label: category.label,
     })),
     factories: initialCategory.filters.factories.slice(0, MAX_MENU_ENTRIES),
-    sizes: initialCategory.filters.sizes.slice(0, MAX_MENU_ENTRIES),
+    sizes: [...initialCategory.filters.sizes]
+      .sort(compareNumericSizeValues)
+      .slice(0, MAX_MENU_ENTRIES),
   };
 }
 
@@ -366,6 +369,8 @@ export function setMenuCatalog(catalog: MenuCatalog) {
  */
 export const loadMenuGroup = Object.assign(
   async (groupId: ProductGroupId): Promise<MenuGroup> => {
+    const cached = loadMenuGroup.getCached(groupId);
+    if (cached) return cached;
     const menuGroup = toMenuGroup(groupId, await loadGroupCatalog(groupId));
     if (!menuGroup) {
       throw new Error(`فهرست گروه ${groupId} در دسترس نیست.`);

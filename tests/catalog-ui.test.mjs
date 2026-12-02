@@ -932,3 +932,58 @@ test("a breadcrumb trail whose crumbs repeat a label still renders one item each
   assert.equal(within(crumbs[1]).getByRole("link").getAttribute("href"), "/beam/");
   assert.equal(within(crumbs[2]).queryByRole("link"), null);
 });
+
+test("pipe inch fraction sizes sort in ascending order in both the filter select and price table", () => {
+  const rawSizes = ["1", "1/2", "1,1/4", "1/4", "1,1/2", "1/8", "2", "3", "3/4", "4"];
+  const pipeCategory = {
+    ...category("seamless-pipe", "لوله مانیسمان", row(1, "same", 0)),
+    filters: { sizes: rawSizes, factories: ["آزمایش"] },
+    factories: [
+      {
+        name: "آزمایش",
+        updatedAt: 1_700_000_000,
+        updatedDate: "۱۴۰۲/۰۸/۲۳",
+        rows: rawSizes.map((size, index) => ({
+          ...row(index + 1, "same", 0),
+          size,
+        })),
+      },
+    ],
+  };
+
+  render(
+    React.createElement(PriceCatalog, {
+      catalog: {
+        ...catalog,
+        id: "pipe",
+        label: "لوله",
+        initialCategoryId: "seamless-pipe",
+        categories: [pipeCategory],
+      },
+    }),
+  );
+
+  const expected = ["1/8", "1/4", "1/2", "3/4", "1", "1,1/4", "1,1/2", "2", "3", "4"];
+  const sizeOptions = Array.from(
+    screen.getByRole("combobox", { name: "سایز" }).querySelectorAll("option"),
+  )
+    .map((option) => option.value)
+    .filter(Boolean);
+  assert.deepEqual(sizeOptions, expected);
+
+  const tableSizes = Array.from(
+    document.querySelectorAll('tbody td[data-label="سایز"]'),
+  ).map((cell) => cell.textContent.trim());
+  assert.deepEqual(tableSizes, [
+    "۱/۸",
+    "۱/۴",
+    "۱/۲",
+    "۳/۴",
+    "۱",
+    "۱,۱/۴",
+    "۱,۱/۲",
+    "۲",
+    "۳",
+    "۴",
+  ]);
+});

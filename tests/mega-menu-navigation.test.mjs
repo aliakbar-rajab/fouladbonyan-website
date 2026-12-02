@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test, { afterEach } from "node:test";
 import { setupDomEnv } from "./helpers/dom-env.mjs";
 
@@ -19,7 +20,7 @@ const { act, cleanup, render, screen, waitFor } = await import(
 );
 const userEvent = (await import("@testing-library/user-event")).default;
 const { interpretSiteRoute } = await import("../app/site-route.ts");
-const { pageElement } = await import("../app/site-page-element.tsx");
+const { loadPageElement, pageElement } = await import("../app/site-page-element.tsx");
 
 // What static-entry/main.tsx does: read the route off the address bar and the
 // root's data attributes, and render the element the Site page module builds.
@@ -32,7 +33,13 @@ const renderPage = () =>
       }),
     ),
   );
-const { loadGroupCatalog } = await import("../app/catalog-reader.ts");
+const {
+  buildMenuCatalog,
+  loadCatalogSnapshot,
+  loadGroupCatalog,
+  primeCatalogReader,
+  resetCatalogReader,
+} = await import("../app/catalog-reader.ts");
 const {
   CATALOG_FILTER_HANDOFF_KEY,
   resetCatalogFilterHandoffCache,
@@ -206,4 +213,63 @@ test("landing on a subcategory page with a ?factory= query param applies it as t
   await waitFor(() => {
     assert.equal(screen.getByLabelText("کارخانه").value, factory);
   });
+});
+
+test("switching groups in a primed MegaMenu does not download the full catalog snapshot", async () => {
+  const full = JSON.parse(
+    await readFile(new URL("../app/data/catalog-prices.json", import.meta.url), "utf8"),
+  );
+  const menu = await buildMenuCatalog(full);
+
+  try {
+    resetCatalogReader();
+    primeCatalogReader({ menu });
+
+    window.history.replaceState({}, "", "/contact/");
+    addRoot();
+    render(
+      await loadPageElement(
+        interpretSiteRoute({
+          pathname: window.location.pathname,
+          dataset: document.getElementById("root")?.dataset,
+        }),
+      ),
+    );
+    await settle();
+
+    const user = userEvent.setup({ document });
+    await user.click(screen.getByRole("button", { name: "قیمت روز محصولات" }));
+
+    const beamLink = document
+      .querySelector(".mega-other-products")
+      .querySelector('a[href="/beam/"]');
+    const pipeLink = document
+      .querySelector(".mega-other-products")
+      .querySelector('a[href="/pipe/"]');
+    assert.ok(beamLink && pipeLink);
+
+    await act(async () => {
+      dispatchClick(beamLink);
+    });
+    await settle();
+    assert.ok(
+      document.querySelector(".mega-rebar-types").textContent.includes("تیرآهن"),
+    );
+
+    await act(async () => {
+      dispatchClick(pipeLink);
+    });
+    await settle();
+    assert.ok(
+      document.querySelector(".mega-rebar-types").textContent.includes("لوله"),
+    );
+
+    assert.equal(
+      loadCatalogSnapshot.getCached(),
+      undefined,
+      "switching MegaMenu groups on a primed page must not load the full catalog snapshot",
+    );
+  } finally {
+    resetCatalogReader();
+  }
 });

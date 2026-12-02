@@ -3,9 +3,11 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   calculateRebarWeight,
+  compareNumericSizeValues,
   deriveWallThicknessFromSize,
   effectiveRowSpecification,
   effectiveSpecificationLabel,
+  parseNumericSizeParts,
   sortFactoryRows,
 } from "../app/catalog-behavior.mjs";
 import {
@@ -634,4 +636,79 @@ test("catalog-behavior: computes thick-wall pipe wall thickness, semantic spec l
     sortedA516.map((r) => r.specification),
     ["4", "8", "12"],
   );
+});
+
+test("catalog-behavior: sorts bare and mixed pipe inch fractions in ascending numeric order", () => {
+  assert.deepEqual(parseNumericSizeParts("1/8"), [0.125]);
+  assert.deepEqual(parseNumericSizeParts("1/4"), [0.25]);
+  assert.deepEqual(parseNumericSizeParts("1/2"), [0.5]);
+  assert.deepEqual(parseNumericSizeParts("3/4"), [0.75]);
+  assert.deepEqual(parseNumericSizeParts("۳/۴"), [0.75]);
+  assert.deepEqual(parseNumericSizeParts("1,1/4"), [1.25]);
+  assert.deepEqual(parseNumericSizeParts("1,1/2"), [1.5]);
+  // Persian slash decimals where numerator is 0 or >= denominator stay decimals.
+  assert.deepEqual(parseNumericSizeParts("0/5"), [0.5]);
+  assert.deepEqual(parseNumericSizeParts("6/5"), [6.5]);
+
+  const rawPipeSizes = [
+    "1",
+    "1/2",
+    "1,1/4",
+    "1/4",
+    "1,1/2",
+    "1/8",
+    "2",
+    "2,1/2",
+    "3",
+    "3/4",
+    "4",
+  ];
+  assert.deepEqual([...rawPipeSizes].sort(compareNumericSizeValues), [
+    "1/8",
+    "1/4",
+    "1/2",
+    "3/4",
+    "1",
+    "1,1/4",
+    "1,1/2",
+    "2",
+    "2,1/2",
+    "3",
+    "4",
+  ]);
+
+  const sortedRows = sortFactoryRows(
+    rawPipeSizes.map((size) => ({ size })),
+    { groupId: "pipe", categoryId: "seamless-pipe" },
+  );
+  assert.deepEqual(
+    sortedRows.map((row) => row.size),
+    ["1/8", "1/4", "1/2", "3/4", "1", "1,1/4", "1,1/2", "2", "2,1/2", "3", "4"],
+  );
+});
+
+test("catalog-reader: loadMenuGroup uses primed menuCatalog without loading the full snapshot", async () => {
+  const full = await readJson("../app/data/catalog-prices.json");
+  const menu = await buildMenuCatalog(full);
+
+  try {
+    resetCatalogReader();
+    primeCatalogReader({ menu });
+
+    const beamMenu = await loadMenuGroup("beam");
+    assert.equal(beamMenu.id, "beam");
+    assert.equal(
+      loadCatalogSnapshot.getCached(),
+      undefined,
+      "loadMenuGroup must not import the full catalog snapshot when menuCatalog is primed",
+    );
+
+    // Without a primed menu, loadMenuGroup falls back to loading the group catalog.
+    resetCatalogReader();
+    const fallbackBeam = await loadMenuGroup("beam");
+    assert.equal(fallbackBeam.id, "beam");
+    assert.ok(loadCatalogSnapshot.getCached());
+  } finally {
+    resetCatalogReader();
+  }
 });
