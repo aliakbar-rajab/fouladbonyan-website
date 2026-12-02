@@ -50,12 +50,16 @@ test("parsePersianNumber parses slash decimals, Arabic separators, and standard 
   assert.equal(parsePersianNumber("۱٢/٣"), 12.3);
   assert.equal(parsePersianNumber("۲٫۵"), 2.5);
   assert.equal(parsePersianNumber("۰٫۷۵"), 0.75);
+  assert.equal(parsePersianNumber("١٢٫٥"), 12.5);
+  assert.equal(parsePersianNumber("٠٫٧٥"), 0.75);
+  assert.equal(parsePersianNumber("١٢/٥"), 12.5);
 });
 
 test("parsePersianNumber handles thousand separators in Persian and Latin formats", () => {
   assert.equal(parsePersianNumber("1,000"), 1000);
   assert.equal(parsePersianNumber("۱,۰۰۰"), 1000);
   assert.equal(parsePersianNumber("۱٬۲۵۰"), 1250);
+  assert.equal(parsePersianNumber("١٬٢٥٠"), 1250);
   assert.equal(parsePersianNumber("۳۵٬۴۰۰٬۰۰۰"), 35400000);
   assert.equal(parsePersianNumber("1,250.75"), 1250.75);
   assert.equal(parsePersianNumber("۱٬۲۵۰/۷۵"), 1250.75);
@@ -64,13 +68,19 @@ test("parsePersianNumber handles thousand separators in Persian and Latin format
 test("parsePersianNumber trims whitespace and handles negative values", () => {
   assert.equal(parsePersianNumber("   ۱۰   "), 10);
   assert.equal(parsePersianNumber("  -۲۵  "), -25);
+  assert.equal(parsePersianNumber("−۲۵"), -25);
   assert.equal(parsePersianNumber("-۷/۵"), -7.5);
+  assert.equal(parsePersianNumber("-٧٫٥"), -7.5);
 });
 
 test("parsePersianNumber safely returns null for empty, noisy, or malformed inputs", () => {
   assert.equal(parsePersianNumber(""), null);
   assert.equal(parsePersianNumber("   "), null);
   assert.equal(parsePersianNumber("-"), null);
+  assert.equal(parsePersianNumber("−"), null);
+  assert.equal(parsePersianNumber(","), null);
+  assert.equal(parsePersianNumber("٬"), null);
+  assert.equal(parsePersianNumber("٫"), null);
   assert.equal(parsePersianNumber(null), null);
   assert.equal(parsePersianNumber(undefined), null);
   assert.equal(parsePersianNumber("نامعتبر"), null);

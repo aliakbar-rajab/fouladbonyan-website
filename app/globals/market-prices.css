@@ -63,8 +63,11 @@
   box-shadow: 0 0 0 0.3rem rgb(246 181 0 / 12%);
 }
 
-.market-status-dot.is-loading {
-  animation: market-status-pulse 1.4s ease-in-out infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .market-status-dot.is-loading {
+    scale: 1;
+    animation: market-status-pulse 1.4s ease-in-out infinite;
+  }
 }
 
 .market-status-dot.is-unavailable {
@@ -115,7 +118,7 @@
 @keyframes market-status-pulse {
   50% {
     opacity: 0.45;
-    transform: scale(0.82);
+    scale: 0.82;
   }
 }
 
@@ -255,11 +258,5 @@
   .market-status-actions > *,
   .market-status-rail > a {
     flex: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .market-status-dot.is-loading {
-    animation: none;
   }
 }

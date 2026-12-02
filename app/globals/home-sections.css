@@ -259,12 +259,22 @@
   color: var(--brand-yellow);
   font-weight: 800;
   font-size: 1rem;
-  transition: transform 0.15s ease;
+  translate: 0 0;
+  transition: color 0.15s ease;
 }
 
 .overview-group-link:hover {
   color: #ffd866;
-  transform: translateX(-3px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .overview-group-link {
+    transition: color 0.15s ease, translate 0.15s ease;
+  }
+
+  .overview-group-link:hover {
+    translate: -3px 0;
+  }
 }
 
 .overview-thumb-picture,
@@ -358,7 +368,14 @@
   font-size: 0.84rem;
   font-weight: 800;
   white-space: nowrap;
-  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  translate: 0 0;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .overview-action-link {
+    transition: background-color 0.2s ease, color 0.2s ease, translate 0.2s ease;
+  }
 }
 
 .overview-mobile-cards {
@@ -402,16 +419,23 @@
   border-radius: 8px;
   font-weight: 800;
   font-size: 0.88rem;
-  transition: transform 0.2s ease;
+  translate: 0 0;
 }
 
 .overview-call-btn {
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-.overview-quote-btn:hover,
-.overview-call-btn:hover {
-  transform: translateY(-2px);
+@media (prefers-reduced-motion: no-preference) {
+  .overview-quote-btn,
+  .overview-call-btn {
+    transition: translate 0.2s ease;
+  }
+
+  .overview-quote-btn:hover,
+  .overview-call-btn:hover {
+    translate: 0 -2px;
+  }
 }
 
 .table-scroll {

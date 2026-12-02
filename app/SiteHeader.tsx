@@ -166,7 +166,7 @@ export function SiteHeader({
         className={`site-header${compact ? " is-compact" : ""}`}
         id="top"
       >
-        <LightPillar />
+        <LightPillar placement="header" />
 
         <div className="header-bar">
           <div className="shell header-bar-inner">
@@ -223,7 +223,10 @@ export function SiteHeader({
         and navigation moves into the modal `<dialog>` drawer below.
       */}
       <div className="header-nav">
-        <LightPillar />
+        <div
+          className="light-pillar-container light-pillar-container--static"
+          aria-hidden="true"
+        />
 
         <div className="shell header-nav-inner">
           {renderNav({ mobileOpen: false, closeMobileNav })}

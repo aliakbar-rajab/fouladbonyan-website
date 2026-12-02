@@ -3,9 +3,22 @@ import { siteConfig } from "./site-config";
 export function ErrorMessage({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <span className="field-error" id={id} role="alert">
+    <span className="field-error" id={id}>
       {message}
     </span>
+  );
+}
+
+export function FormErrorAnnouncer({ message }: { message: string }) {
+  return (
+    <div
+      className="sr-only"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      {message}
+    </div>
   );
 }
 
@@ -35,7 +48,12 @@ export function PreparedRequest({
         این متن هنوز برای واحد فروش یا مدیریت ارسال نشده است. آن را کپی کنید و
         هنگام تماس در اختیار پاسخ‌گو بگذارید.
       </p>
-      <textarea readOnly value={preparedText} aria-label="متن آماده‌شده درخواست" />
+      <textarea
+        readOnly
+        rows={6}
+        value={preparedText}
+        aria-label="متن آماده‌شده درخواست"
+      />
       <PreparedRequestActions
         onCopy={onCopy}
         contactLabel={contactLabel}

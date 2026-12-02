@@ -308,12 +308,19 @@
   height: 0.82rem;
   position: absolute;
   top: 0.165rem;
-  right: 0.17rem;
+  inset-inline-start: 0.17rem;
   border-radius: 50%;
   background: #777983;
-  transition:
-    right 160ms ease,
-    background 160ms ease;
+  translate: 0 0;
+  transition: background-color 160ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tax-switch-track i {
+    transition:
+      translate 160ms ease,
+      background-color 160ms ease;
+  }
 }
 
 .tax-switch[aria-checked="true"] .tax-switch-track {
@@ -321,8 +328,12 @@
 }
 
 .tax-switch[aria-checked="true"] .tax-switch-track i {
-  right: 1.16rem;
+  translate: -0.99rem 0;
   background: #e19500;
+}
+
+.tax-switch[aria-checked="true"] .tax-switch-track i:dir(ltr) {
+  translate: 0.99rem 0;
 }
 
 .rebar-price-table {
@@ -758,11 +769,17 @@
   border: 1px solid #d6d7dc;
   border-radius: 7px;
   background: #fafafa;
+  color: var(--ink);
   font-size: 1rem;
 }
 
 .calculator-fields input:focus {
   border-color: #8a6500;
+}
+
+.calculator-fields input:is(:user-invalid, [aria-invalid="true"]) {
+  border-color: #b3261e;
+  background: #fff8f7;
 }
 
 .calculator-fields p {

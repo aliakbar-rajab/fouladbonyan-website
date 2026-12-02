@@ -142,7 +142,8 @@ test("homepage places market rates under the hero, keeps recovery from shifting 
           assert.equal(await page.locator("#product-family-select").inputValue(), "");
           const pause = page.locator(".carousel-pause");
           await pause.click();
-          assert.equal(await pause.getAttribute("aria-pressed"), "true");
+          assert.equal(await pause.getAttribute("aria-label"), "ادامه پخش اسلایدها");
+          assert.equal(await pause.getAttribute("aria-pressed"), null);
           const box = await pause.boundingBox();
           assert.ok(box.x >= 0 && box.x + box.width <= width);
         }

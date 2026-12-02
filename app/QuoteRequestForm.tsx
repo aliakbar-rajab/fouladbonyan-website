@@ -1,12 +1,17 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FocusEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createRetryableLoader, loadAllGroupCatalogs } from "./catalog-reader";
 import { CloseIcon, PhoneIcon } from "./icons";
 import { siteConfig } from "./site-config";
 import { formatPersianNumber } from "./persian-numbers.mjs";
 import {
   FieldErrors,
+  commitFieldError,
   focusFirstError,
+  getControlLabel,
+  isFormFieldElement,
+  matchesUserInvalid,
   setFieldError,
+  syncFormValidity,
 } from "./form-validation";
 import { takeQuoteHandoff } from "./page-load-handoff";
 import {
@@ -20,8 +25,9 @@ import {
   type RawQuoteItem,
 } from "./quote-request";
 import { QuoteDocument } from "./QuoteDocument";
-import { ErrorMessage } from "./request-form-shared";
+import { ErrorMessage, FormErrorAnnouncer } from "./request-form-shared";
 import { useCatalogData } from "./use-catalog-data";
+import { useFormErrorAnnouncer } from "./use-form-error-announcer";
 import { usePreparedRequest } from "./use-prepared-request";
 
 const MAX_QUOTE_ITEMS = 100;
@@ -60,6 +66,9 @@ export function QuoteRequestForm() {
     null,
   );
   const nextItemId = useRef(2);
+  const formRef = useRef<HTMLFormElement>(null);
+  const dirtyFieldsRef = useRef<Set<string>>(new Set());
+  const announcer = useFormErrorAnnouncer();
   const prepared = usePreparedRequest();
   const catalogState = useCatalogData(loadQuoteRequest, "quote");
   const pricingStatus = catalogState.status;
@@ -103,12 +112,77 @@ export function QuoteRequestForm() {
     element: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement,
   ) => {
     const { name, value } = element;
-    if (name.startsWith("item")) return;
+    if (!name || name.startsWith("item") || name === "notes") return;
+    dirtyFieldsRef.current.add(name);
     const isCheckbox =
       element instanceof HTMLInputElement && element.type === "checkbox";
     const fieldValue = isCheckbox ? element.checked : value;
     const errorMsg = quoteRequest.validateField(name, fieldValue);
+    element.setCustomValidity(errorMsg);
+    if (isCheckbox) {
+      commitFieldError(setErrors, name, errorMsg);
+      if (errorMsg) {
+        announcer.announce(name, getControlLabel(element), errorMsg);
+      } else {
+        announcer.clear(name);
+      }
+      return;
+    }
     setFieldError(setErrors, name, errorMsg);
+    if (!errorMsg) announcer.clear(name);
+  };
+
+  const handleFormBlur = (event: FocusEvent<HTMLFormElement>) => {
+    const element = event.target;
+    if (!isFormFieldElement(element) || !element.name) return;
+    const { name } = element;
+    if (
+      name === "notes" ||
+      name.startsWith("itemDimensions-") ||
+      name.startsWith("itemRebarDiameter-") ||
+      name.startsWith("itemPieceOption-") ||
+      name.startsWith("itemUnit-")
+    ) {
+      return;
+    }
+    if (!dirtyFieldsRef.current.has(name) && !matchesUserInvalid(element)) {
+      return;
+    }
+
+    let errorMsg: string;
+    if (name.startsWith("itemProduct-")) {
+      const itemId = Number(name.slice("itemProduct-".length));
+      const itemIndex = items.findIndex((item) => item.id === itemId);
+      if (itemIndex === -1) return;
+      errorMsg = quoteRequest.validateField("product", items[itemIndex].product, {
+        itemIndex,
+      });
+    } else if (name.startsWith("itemQuantity-")) {
+      const itemId = Number(name.slice("itemQuantity-".length));
+      const itemIndex = items.findIndex((item) => item.id === itemId);
+      if (itemIndex === -1) return;
+      const item = items[itemIndex];
+      errorMsg = quoteRequest.validateField("quantity", item.quantity, {
+        product: item.product,
+        unit: item.unit,
+        itemIndex,
+      });
+    } else {
+      const isCheckbox =
+        element instanceof HTMLInputElement && element.type === "checkbox";
+      errorMsg = quoteRequest.validateField(
+        name,
+        isCheckbox ? element.checked : element.value,
+      );
+    }
+
+    element.setCustomValidity(errorMsg);
+    commitFieldError(setErrors, name, errorMsg);
+    if (errorMsg) {
+      announcer.announce(name, getControlLabel(element), errorMsg);
+    } else {
+      announcer.clear(name);
+    }
   };
 
   const { items: pricedItems, totals } = useMemo(
@@ -129,27 +203,55 @@ export function QuoteRequestForm() {
 
     setItems(items.map((item, position) => (position === index ? patched : item)));
 
+    const productField = `itemProduct-${itemId}`;
+    const quantityField = `itemQuantity-${itemId}`;
+
     if ("product" in patch) {
-      setFieldError(
-        setErrors,
-        `itemProduct-${itemId}`,
-        quoteRequest.validateField("product", patched.product, {
-          itemIndex: index,
-        }),
-      );
+      dirtyFieldsRef.current.add(productField);
+      const productError = quoteRequest.validateField("product", patched.product, {
+        itemIndex: index,
+      });
+      const productControl = formRef.current?.elements.namedItem(productField);
+      if (isFormFieldElement(productControl)) {
+        productControl.setCustomValidity(productError);
+      }
+      setFieldError(setErrors, productField, productError);
+      if (!productError) announcer.clear(productField);
     }
     // A product change can move the unit, so the quantity rule it is checked
     // against moves with it.
     if ("product" in patch || "quantity" in patch || "unit" in patch) {
-      setFieldError(
-        setErrors,
-        `itemQuantity-${itemId}`,
-        quoteRequest.validateField("quantity", patched.quantity, {
-          product: patched.product,
-          unit: patched.unit,
-          itemIndex: index,
-        }),
-      );
+      if ("quantity" in patch) {
+        dirtyFieldsRef.current.add(quantityField);
+      }
+      const quantityError = quoteRequest.validateField("quantity", patched.quantity, {
+        product: patched.product,
+        unit: patched.unit,
+        itemIndex: index,
+      });
+      const quantityControl = formRef.current?.elements.namedItem(quantityField);
+      if (isFormFieldElement(quantityControl)) {
+        quantityControl.setCustomValidity(quantityError);
+      }
+      if (
+        !("quantity" in patch) &&
+        dirtyFieldsRef.current.has(quantityField) &&
+        patched.quantity.trim() !== ""
+      ) {
+        commitFieldError(setErrors, quantityField, quantityError);
+        if (quantityError && isFormFieldElement(quantityControl)) {
+          announcer.announce(
+            quantityField,
+            getControlLabel(quantityControl),
+            quantityError,
+          );
+        } else if (!quantityError) {
+          announcer.clear(quantityField);
+        }
+      } else {
+        setFieldError(setErrors, quantityField, quantityError);
+        if (!quantityError) announcer.clear(quantityField);
+      }
     }
     clearDraft();
   };
@@ -161,12 +263,22 @@ export function QuoteRequestForm() {
    * error made the visitor's outstanding name or phone problem disappear from
    * the page the moment they added a second product.
    */
-  const dropItemErrors = () =>
+  const dropItemErrors = () => {
+    for (const field of Array.from(dirtyFieldsRef.current)) {
+      if (field.startsWith("item")) {
+        dirtyFieldsRef.current.delete(field);
+        announcer.clear(field);
+      }
+    }
+    if (formRef.current) {
+      syncFormValidity(formRef.current, {}, (name) => name.startsWith("item"));
+    }
     setErrors((current) =>
       Object.fromEntries(
         Object.entries(current).filter(([field]) => !field.startsWith("item")),
       ),
     );
+  };
 
   const addItem = () => {
     if (items.length >= MAX_QUOTE_ITEMS) return;
@@ -204,6 +316,8 @@ export function QuoteRequestForm() {
       acceptDisclaimer: form.get("acceptDisclaimer") === "on",
     });
 
+    syncFormValidity(event.currentTarget, evaluation.validation.errors);
+    announcer.clear();
     setErrors(evaluation.validation.errors);
     if (focusFirstError(event.currentTarget, evaluation.validation.errors)) {
       return;
@@ -243,21 +357,18 @@ export function QuoteRequestForm() {
 
   return (
     <form
+      ref={formRef}
       className="quote-sheet"
       id="quote-form"
       noValidate
       onSubmit={submit}
       onChange={(event) => {
         clearDraft();
-        const element = event.target;
-        if (
-          element instanceof HTMLInputElement ||
-          element instanceof HTMLSelectElement ||
-          element instanceof HTMLTextAreaElement
-        ) {
-          validateChangedField(element);
+        if (isFormFieldElement(event.target)) {
+          validateChangedField(event.target);
         }
       }}
+      onBlur={handleFormBlur}
     >
       {/*
         Its own box so the sticky summary is bounded by the item list: in the
@@ -321,6 +432,7 @@ export function QuoteRequestForm() {
                     <span className="quote-field-label">نوع محصول</span>
                     <select
                       name={productField}
+                      required
                       value={product}
                       onChange={(event) => {
                         const val = event.currentTarget.value;
@@ -349,6 +461,8 @@ export function QuoteRequestForm() {
                     <span className="quote-field-label">ابعاد، گرید یا استاندارد</span>
                     <input
                       name={`itemDimensions-${id}`}
+                      type="text"
+                      enterKeyHint="next"
                       placeholder="مثلاً A3 سایز ۱۶"
                       value={dimensions}
                       onChange={(event) =>
@@ -363,13 +477,11 @@ export function QuoteRequestForm() {
                     <span className="quote-qty-control">
                       <input
                         name={quantityField}
-                        type="number"
-                        // 0, not 0.01: from an empty field the up arrow steps
-                        // to the minimum, so 0.01 made it jump to 0.01 instead
-                        // of 1. Zero itself is still rejected by validation.
-                        min={isPiece ? "1" : "0"}
-                        step={isPiece ? "1" : "any"}
+                        type="text"
                         inputMode={isPiece ? "numeric" : "decimal"}
+                        required
+                        autoComplete="off"
+                        enterKeyHint="next"
                         placeholder="۰"
                         value={priced.quantity}
                         onChange={(event) =>
@@ -440,10 +552,10 @@ export function QuoteRequestForm() {
                           <span>قطر میلگرد برای محاسبه وزن (میلی‌متر)</span>
                           <input
                             name={`itemRebarDiameter-${id}`}
-                            type="number"
-                            min="4"
-                            step="0.5"
+                            type="text"
                             inputMode="decimal"
+                            autoComplete="off"
+                            enterKeyHint="next"
                             placeholder="مثلاً ۸"
                             value={rebarDiameterMm}
                             onChange={(event) =>
@@ -542,7 +654,11 @@ export function QuoteRequestForm() {
                 <span className="quote-field-label">نام و نام خانوادگی</span>
                 <input
                   name="fullName"
+                  type="text"
+                  required
+                  minLength={3}
                   autoComplete="name"
+                  enterKeyHint="next"
                   aria-invalid={Boolean(errors.fullName)}
                   aria-describedby={errors.fullName ? "quote-name-error" : undefined}
                 />
@@ -555,7 +671,9 @@ export function QuoteRequestForm() {
                   type="tel"
                   inputMode="tel"
                   dir="ltr"
+                  required
                   autoComplete="tel"
+                  enterKeyHint="next"
                   placeholder="۰۹۱۲۱۲۳۴۵۶۷"
                   aria-invalid={Boolean(errors.phone)}
                   aria-describedby={errors.phone ? "quote-phone-error" : undefined}
@@ -566,7 +684,10 @@ export function QuoteRequestForm() {
                 <span className="quote-field-label">شهر مقصد</span>
                 <input
                   name="destination"
+                  type="text"
+                  required
                   autoComplete="address-level2"
+                  enterKeyHint="done"
                   aria-invalid={Boolean(errors.destination)}
                   aria-describedby={
                     errors.destination ? "quote-destination-error" : undefined
@@ -593,6 +714,7 @@ export function QuoteRequestForm() {
                 <input
                   name="acceptDisclaimer"
                   type="checkbox"
+                  required
                   aria-invalid={Boolean(errors.acceptDisclaimer)}
                   aria-describedby={
                     errors.acceptDisclaimer ? "quote-disclaimer-error" : undefined
@@ -609,6 +731,7 @@ export function QuoteRequestForm() {
             <button className="quote-submit" type="submit">
               آماده‌سازی پیش‌فاکتور
             </button>
+            <FormErrorAnnouncer message={announcer.message} />
             <p className="quote-privacy">
               اطلاعات این فرم فقط در مرورگر شما آماده می‌شود و به جایی ارسال
               نمی‌شود.

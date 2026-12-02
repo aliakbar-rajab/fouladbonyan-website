@@ -23,12 +23,13 @@ export function SiteFooter({ topHref = "#top" }: SiteFooterProps) {
 
   return (
     <footer className="site-footer" id="contact">
-      <LightPillar />
+      <LightPillar placement="footer" />
 
       <div className="shell footer-shell">
         <div className="footer-primary">
           <GlassSurface
             className="fg-glass fg-glass--brand"
+            effect="refraction"
           >
             <section className="footer-card footer-card--brand">
               {/* The raster logo carries dark lettering, which is unreadable on
@@ -54,6 +55,7 @@ export function SiteFooter({ topHref = "#top" }: SiteFooterProps) {
 
           <GlassSurface
             className="fg-glass fg-glass--nav"
+            effect="frosted"
           >
             <nav className="footer-card footer-card--nav" aria-labelledby="footer-nav-quick">
               <p className="footer-card-title" id="footer-nav-quick">
@@ -71,6 +73,7 @@ export function SiteFooter({ topHref = "#top" }: SiteFooterProps) {
 
           <GlassSurface
             className="fg-glass fg-glass--nav"
+            effect="frosted"
           >
             <nav className="footer-card footer-card--nav" aria-labelledby="footer-nav-mgmt">
               <p className="footer-card-title" id="footer-nav-mgmt">
@@ -93,6 +96,7 @@ export function SiteFooter({ topHref = "#top" }: SiteFooterProps) {
 
           <GlassSurface
             className="fg-glass fg-glass--cta"
+            effect="refraction"
           >
             <section className="footer-card footer-card--cta">
               <span className="footer-cta-tag">مشاوره و خرید</span>

@@ -12,6 +12,7 @@ import { Breadcrumb } from "./Breadcrumb";
 import type { CatalogPageHero } from "./site-page";
 import { getHeroImageSources } from "./image-utils";
 import { ArrowIcon } from "./icons";
+import { toPersianDigits } from "./persian-numbers.mjs";
 import {
   carouselReducer,
   initialCarouselState,
@@ -73,18 +74,56 @@ export function HeroCarousel({
   const activeSlide = carousel.active;
   const pageLoaded = usePageLoaded();
   /*
-   * Two separate reasons to hold the carousel, because they are not the same
-   * promise. Hovering or focusing the hero suspends it for as long as the
-   * pointer or focus is there; pressing the pause button stops it until the
-   * visitor says otherwise. Sharing one flag let a mouse leaving the hero
-   * silently restart a carousel the visitor had explicitly paused -- and flip
-   * the button's own aria-pressed back with it.
+   * Separate pause reasons so leaving with the pointer never overrides
+   * keyboard focus inside the carousel, an explicit user pause, a hidden tab,
+   * or an offscreen hero.
    */
   const [userPaused, setUserPaused] = useState(false);
   const [hoverPaused, setHoverPaused] = useState(false);
-  const carouselPaused = userPaused || hoverPaused;
+  const [focusPaused, setFocusPaused] = useState(false);
+  const [tabHidden, setTabHidden] = useState(false);
+  const [offscreen, setOffscreen] = useState(false);
+  const [liveAnnouncement, setLiveAnnouncement] = useState("");
+  const heroRef = useRef<HTMLElement>(null);
+  const pendingManualAnnouncementRef = useRef(false);
+
+  const carouselPaused =
+    userPaused || hoverPaused || focusPaused || tabHidden || offscreen;
 
   const isCategory = Boolean(hero);
+
+  // Pause autoplay and cancel queued rotations whenever the tab is hidden.
+  useEffect(() => {
+    if (isCategory || typeof document === "undefined") return undefined;
+    const syncVisibility = () => {
+      const hidden = document.hidden;
+      setTabHidden(hidden);
+      if (hidden) dispatch({ type: "cancelQueue" });
+    };
+    syncVisibility();
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", syncVisibility);
+    };
+  }, [isCategory]);
+
+  // Pause autoplay while the hero carousel is scrolled out of the viewport.
+  useEffect(() => {
+    const section = heroRef.current;
+    if (isCategory || !section || typeof IntersectionObserver === "undefined") {
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const hiddenOffscreen = !(entries[0]?.isIntersecting ?? true);
+        setOffscreen(hiddenOffscreen);
+        if (hiddenOffscreen) dispatch({ type: "cancelQueue" });
+      },
+      { threshold: 0.05 },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [isCategory]);
 
   // One timer per slide shown. While a due slide waits for its photo there is
   // nothing to count down; showing it starts the next interval.
@@ -100,10 +139,26 @@ export function HeroCarousel({
     return () => window.clearTimeout(timer);
   }, [activeSlide, carouselPaused, isCategory, isWaiting, reduceMotion]);
 
+  // Announce user-triggered slide changes politely once the slide becomes active
+  // (never interrupting initial load or automatic rotation).
+  useEffect(() => {
+    if (!pendingManualAnnouncementRef.current) return;
+    pendingManualAnnouncementRef.current = false;
+    const current = heroSlides[activeSlide];
+    setLiveAnnouncement(
+      `اسلاید ${toPersianDigits(String(activeSlide + 1))} از ${toPersianDigits(String(heroSlides.length))}: ${current.label}`,
+    );
+  }, [activeSlide]);
+
   // Holding the carousel also drops a slide that was waiting to rotate in.
   const pauseWith = (setPaused: (paused: boolean) => void) => {
     setPaused(true);
     dispatch({ type: "cancelQueue" });
+  };
+
+  const showSlideManually = (index: number) => {
+    pendingManualAnnouncementRef.current = true;
+    dispatch({ type: "show", index });
   };
 
   if (hero) {
@@ -166,18 +221,21 @@ export function HeroCarousel({
 
   const slide = heroSlides[activeSlide];
 
+  const totalSlidesFa = toPersianDigits(String(heroSlides.length));
+
   return (
     <div className="hero-frame">
       <section
+        ref={heroRef}
         className="hero"
         aria-roledescription="carousel"
         aria-label="محصولات منتخب بنیان فولاد داریا"
         onMouseEnter={() => pauseWith(setHoverPaused)}
         onMouseLeave={() => setHoverPaused(false)}
-        onFocus={() => pauseWith(setHoverPaused)}
+        onFocus={() => pauseWith(setFocusPaused)}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) {
-            setHoverPaused(false);
+            setFocusPaused(false);
           }
         }}
       >
@@ -187,37 +245,45 @@ export function HeroCarousel({
           const isFirstSlide = index === 0;
           const hasPhoto =
             isFirstSlide || pageLoaded || carousel.requested[index];
+          const slidePositionLabel = `اسلاید ${toPersianDigits(String(index + 1))} از ${totalSlidesFa}: ${item.label}`;
           return (
-            <picture
+            <div
               key={item.id}
-              className={`hero-image${isCurrentActive ? " is-active" : ""}`}
+              className="hero-slide"
+              role="group"
+              aria-roledescription="slide"
+              aria-label={slidePositionLabel}
             >
-              {hasPhoto ? (
-                <>
-                  <source
-                    type="image/avif"
-                    srcSet={heroSources.avifSrcSet}
-                    sizes={heroSources.sizes}
-                  />
-                  <source
-                    type="image/webp"
-                    srcSet={heroSources.webpSrcSet}
-                    sizes={heroSources.sizes}
-                  />
-                  <SlidePhoto
-                    index={index}
-                    dispatch={dispatch}
-                    isLcpImage={isFirstSlide}
-                    src={heroSources.fallbackSrc}
-                    srcSet={heroSources.jpgSrcSet}
-                    sizes={heroSources.sizes}
-                    alt={item.label}
-                    width={heroSources.width}
-                    height={heroSources.height}
-                  />
-                </>
-              ) : null}
-            </picture>
+              <picture
+                className={`hero-image${isCurrentActive ? " is-active" : ""}`}
+              >
+                {hasPhoto ? (
+                  <>
+                    <source
+                      type="image/avif"
+                      srcSet={heroSources.avifSrcSet}
+                      sizes={heroSources.sizes}
+                    />
+                    <source
+                      type="image/webp"
+                      srcSet={heroSources.webpSrcSet}
+                      sizes={heroSources.sizes}
+                    />
+                    <SlidePhoto
+                      index={index}
+                      dispatch={dispatch}
+                      isLcpImage={isFirstSlide}
+                      src={heroSources.fallbackSrc}
+                      srcSet={heroSources.jpgSrcSet}
+                      sizes={heroSources.sizes}
+                      alt={item.label}
+                      width={heroSources.width}
+                      height={heroSources.height}
+                    />
+                  </>
+                ) : null}
+              </picture>
+            </div>
           );
         })}
         <div className="hero-overlay" />
@@ -256,15 +322,18 @@ export function HeroCarousel({
           <p>منبع و زمان دریافت کنار جدول‌ها</p>
         </div>
 
+        <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {liveAnnouncement}
+        </p>
+
         <div className="shell carousel-controls">
           <button
             type="button"
             aria-label="اسلاید قبلی"
             onClick={() =>
-              dispatch({
-                type: "show",
-                index: (activeSlide - 1 + heroSlides.length) % heroSlides.length,
-              })
+              showSlideManually(
+                (activeSlide - 1 + heroSlides.length) % heroSlides.length,
+              )
             }
           >
             <ArrowIcon className="carousel-arrow is-previous" />
@@ -275,9 +344,9 @@ export function HeroCarousel({
                 type="button"
                 key={item.id}
                 className={index === activeSlide ? "is-active" : ""}
-                aria-label={`اسلاید ${(index + 1).toLocaleString("fa-IR")}: ${item.label}`}
+                aria-label={`اسلاید ${toPersianDigits(String(index + 1))} از ${totalSlidesFa}: ${item.label}`}
                 aria-current={index === activeSlide ? "true" : undefined}
-                onClick={() => dispatch({ type: "show", index })}
+                onClick={() => showSlideManually(index)}
               />
             ))}
           </div>
@@ -285,10 +354,7 @@ export function HeroCarousel({
             type="button"
             aria-label="اسلاید بعدی"
             onClick={() =>
-              dispatch({
-                type: "show",
-                index: (activeSlide + 1) % heroSlides.length,
-              })
+              showSlideManually((activeSlide + 1) % heroSlides.length)
             }
           >
             <ArrowIcon className="carousel-arrow is-next" />
@@ -300,7 +366,6 @@ export function HeroCarousel({
               aria-label={
                 userPaused ? "ادامه پخش اسلایدها" : "توقف اسلایدها"
               }
-              aria-pressed={userPaused}
               onClick={() => {
                 if (userPaused) setUserPaused(false);
                 else pauseWith(setUserPaused);
@@ -318,8 +383,9 @@ export function HeroCarousel({
 /**
  * A slide photo that reports once it has loaded and decoded. `decode()`
  * settles only then, so a slide never fades in half-painted. The first slide
- * is the LCP image and keeps its prerendered high-priority load; the others
- * are only rendered after the page load, when an ordinary fetch is right.
+ * is the LCP image and keeps its prerendered high-priority load; initially
+ * hidden slides are deprioritized with `fetchPriority="low"` so they never
+ * compete with critical resources.
  */
 function SlidePhoto({
   index,
@@ -356,7 +422,7 @@ function SlidePhoto({
       {...image}
       decoding="async"
       loading="eager"
-      fetchPriority={isLcpImage ? "high" : undefined}
+      fetchPriority={isLcpImage ? "high" : "low"}
     />
   );
 }

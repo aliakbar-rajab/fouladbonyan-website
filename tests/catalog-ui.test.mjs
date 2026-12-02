@@ -298,7 +298,7 @@ test("F2: a search that is still loading does not report 'no products found'", a
   assert.doesNotMatch(document.body.textContent, /محصولی پیدا نشد/);
 });
 
-test("calculator rejects fractional branch quantities", async () => {
+test("calculator rejects fractional branch quantities on blur/submit and supports Persian & Arabic numerals", async () => {
   const user = userEvent.setup({ document });
   render(
     React.createElement(PriceCatalog, {
@@ -311,15 +311,57 @@ test("calculator rejects fractional branch quantities", async () => {
   await user.click(
     screen.getByRole("button", { name: /محاسبه وزن میلگرد/ }),
   );
-  const quantity = screen.getByRole("spinbutton", { name: "تعداد شاخه" });
+  const diameter = screen.getByRole("textbox", { name: "قطر (میلی‌متر)" });
+  const length = screen.getByRole("textbox", { name: "طول هر شاخه (متر)" });
+  const quantity = screen.getByRole("textbox", { name: "تعداد شاخه" });
+
+  assert.equal(diameter.getAttribute("type"), "text");
+  assert.equal(diameter.getAttribute("inputmode"), "decimal");
+  assert.equal(length.getAttribute("type"), "text");
+  assert.equal(length.getAttribute("inputmode"), "decimal");
+  assert.equal(quantity.getAttribute("type"), "text");
+  assert.equal(quantity.getAttribute("inputmode"), "numeric");
+
+  // Persian and Arabic numerals compute weight accurately inside <output>.
+  const output = document.querySelector("#rebar-weight-calculator output");
+  assert.ok(output, "calculator result should render in an <output> element");
+  assert.equal(output.getAttribute("aria-live"), "polite");
+
+  await user.clear(diameter);
+  await user.type(diameter, "۱۶");
+  await user.clear(length);
+  await user.type(length, "١٢");
   await user.clear(quantity);
-  await user.type(quantity, "1.5");
+  await user.type(quantity, "۱۰");
+  assert.match(output.textContent, /۱۸۹٫۶۳/);
+
+  // Fractional Persian/Arabic branch count suppresses weight immediately,
+  // waits for blur to show inline error (no premature keystroke alert).
+  await user.clear(quantity);
+  await user.type(quantity, "۱٫۵");
+  assert.equal(quantity.getAttribute("aria-invalid"), "false");
+  assert.equal(screen.queryByRole("alert"), null);
+  assert.match(output.textContent, /—/);
+
+  await user.tab();
   assert.equal(quantity.getAttribute("aria-invalid"), "true");
-  assert.ok(screen.getByRole("alert"));
-  assert.match(screen.getByText(/وزن تقریبی/).textContent, /—/);
+  assert.equal(screen.queryByRole("alert"), null, "errors must not flood role='alert'");
+  const errorId = quantity.getAttribute("aria-describedby");
+  assert.ok(errorId);
+  assert.match(
+    document.getElementById(errorId).textContent,
+    /تعداد شاخه باید یک عدد صحیح مثبت باشد/,
+  );
+
+  // Fixing with an Arabic-Indic whole number clears the error on input.
+  await user.clear(quantity);
+  await user.type(quantity, "٢");
+  assert.equal(quantity.getAttribute("aria-invalid"), "false");
+  assert.equal(quantity.getAttribute("aria-describedby"), null);
+  assert.match(output.textContent, /۳۷٫۹۳/);
 });
 
-test("calculator rejects zero or non-numeric diameter and length", async () => {
+test("calculator avoids premature errors while typing '0.5' and rejects invalid diameter and length on blur", async () => {
   const user = userEvent.setup({ document });
   render(
     React.createElement(PriceCatalog, {
@@ -332,30 +374,45 @@ test("calculator rejects zero or non-numeric diameter and length", async () => {
   await user.click(
     screen.getByRole("button", { name: /محاسبه وزن میلگرد/ }),
   );
+  const output = document.querySelector("#rebar-weight-calculator output");
 
-  // A sub-one millimetre diameter used to compute a silently wrong weight.
-  const diameter = screen.getByRole("spinbutton", { name: "قطر (میلی‌متر)" });
-  await user.clear(diameter);
-  await user.type(diameter, "0.5");
-  assert.equal(diameter.getAttribute("aria-invalid"), "true");
-  assert.match(
-    screen.getByRole("alert").textContent,
-    /قطر باید حداقل ۱ میلی‌متر باشد/,
-  );
-  assert.match(screen.getByText(/وزن تقریبی/).textContent, /—/);
-
-  await user.clear(diameter);
-  await user.type(diameter, "16");
-  assert.equal(diameter.getAttribute("aria-invalid"), "false");
-
-  const length = screen.getByRole("spinbutton", { name: "طول هر شاخه (متر)" });
+  // Typing "0" on the way to "0.5" in length suppresses weight without yelling.
+  const length = screen.getByRole("textbox", { name: "طول هر شاخه (متر)" });
   await user.clear(length);
   await user.type(length, "0");
+  assert.equal(length.getAttribute("aria-invalid"), "false");
+  assert.match(output.textContent, /—/);
+  await user.type(length, ".5");
+  assert.equal(length.getAttribute("aria-invalid"), "false");
+  assert.doesNotMatch(output.textContent, /—/);
+
+  // Leaving length at "٠" (Arabic zero) and blurring flags the error.
+  await user.clear(length);
+  await user.type(length, "٠");
+  await user.tab();
   assert.equal(length.getAttribute("aria-invalid"), "true");
+  const lengthErrorId = length.getAttribute("aria-describedby");
   assert.match(
-    screen.getByRole("alert").textContent,
+    document.getElementById(lengthErrorId).textContent,
     /طول هر شاخه باید عددی بزرگ‌تر از صفر باشد/,
   );
+
+  // A sub-one millimetre diameter (Persian decimal) is rejected on blur.
+  const diameter = screen.getByRole("textbox", { name: "قطر (میلی‌متر)" });
+  await user.clear(diameter);
+  await user.type(diameter, "۰٫۵");
+  await user.tab();
+  assert.equal(diameter.getAttribute("aria-invalid"), "true");
+  const diameterErrorId = diameter.getAttribute("aria-describedby");
+  assert.match(
+    document.getElementById(diameterErrorId).textContent,
+    /قطر باید حداقل ۱ میلی‌متر باشد/,
+  );
+  assert.match(output.textContent, /—/);
+
+  await user.clear(diameter);
+  await user.type(diameter, "۱۶");
+  assert.equal(diameter.getAttribute("aria-invalid"), "false");
 });
 
 test("a quote request grows and shrinks one item at a time", async () => {
@@ -986,4 +1043,191 @@ test("pipe inch fraction sizes sort in ascending order in both the filter select
     "۳",
     "۴",
   ]);
+});
+
+test("QuoteRequestForm accepts Persian and Arabic numerals, uses native constraints, and avoids alert flooding", async () => {
+  const user = userEvent.setup({ document });
+  const { QuoteRequestForm } = await import("../app/QuoteRequestForm.tsx");
+  render(React.createElement(QuoteRequestForm));
+  await settle();
+
+  const productSelect = document.querySelector('[name="itemProduct-1"]');
+  const quantityInput = document.querySelector('[name="itemQuantity-1"]');
+  const fullNameInput = document.querySelector('[name="fullName"]');
+  const phoneInput = document.querySelector('[name="phone"]');
+  const destinationInput = document.querySelector('[name="destination"]');
+  const disclaimerInput = document.querySelector('[name="acceptDisclaimer"]');
+
+  // F-03: Persian/Arabic-friendly text inputs instead of type="number".
+  assert.equal(quantityInput.getAttribute("type"), "text");
+  assert.equal(quantityInput.getAttribute("inputmode"), "decimal");
+
+  // F-12: Native constraints + initial aria-invalid="false".
+  assert.equal(productSelect.required, true);
+  assert.equal(quantityInput.required, true);
+  assert.equal(fullNameInput.required, true);
+  assert.equal(fullNameInput.minLength, 3);
+  assert.equal(phoneInput.required, true);
+  assert.equal(destinationInput.required, true);
+  assert.equal(disclaimerInput.required, true);
+  assert.equal(fullNameInput.getAttribute("aria-invalid"), "false");
+  assert.equal(quantityInput.getAttribute("aria-invalid"), "false");
+
+  // Tabbing through untouched required fields does not show premature errors.
+  fullNameInput.focus();
+  await user.tab();
+  assert.equal(fullNameInput.getAttribute("aria-invalid"), "false");
+  assert.equal(document.getElementById("quote-name-error"), null);
+
+  // Typing an invalid value and blurring shows inline error without role="alert"
+  // and syncs native custom validity.
+  await user.type(fullNameInput, "ع");
+  assert.equal(fullNameInput.getAttribute("aria-invalid"), "false");
+  await user.tab();
+  assert.equal(fullNameInput.getAttribute("aria-invalid"), "true");
+  assert.equal(fullNameInput.validity.valid, false);
+  assert.equal(screen.queryByRole("alert"), null);
+  assert.ok(document.getElementById("quote-name-error"));
+
+  // Fixing clears error and validity immediately on input.
+  await user.clear(fullNameInput);
+  await user.type(fullNameInput, "علی رضایی");
+  assert.equal(fullNameInput.getAttribute("aria-invalid"), "false");
+  assert.equal(fullNameInput.validity.valid, true);
+
+  // Persian & Arabic numerals work for phone, quantity, and rebar diameter.
+  await user.type(phoneInput, "٠٩١٢١٢٣٤٥٦٧");
+  await user.type(destinationInput, "اصفهان");
+  await user.selectOptions(productSelect, "میلگرد");
+  await user.selectOptions(document.querySelector('[name="itemUnit-1"]'), "شاخه");
+  assert.equal(quantityInput.getAttribute("inputmode"), "numeric");
+
+  const diameterInput = document.querySelector('[name="itemRebarDiameter-1"]');
+  assert.ok(diameterInput);
+  assert.equal(diameterInput.getAttribute("type"), "text");
+  assert.equal(diameterInput.getAttribute("inputmode"), "decimal");
+  await user.type(diameterInput, "۱۶");
+  await user.type(quantityInput, "١٠");
+  await user.click(disclaimerInput);
+
+  await user.click(
+    screen.getByRole("button", { name: "آماده‌سازی پیش‌فاکتور" }),
+  );
+  assert.ok(
+    screen.getByRole("region", { name: "پیش‌فاکتور آماده چاپ" }),
+    "Arabic/Persian numerals must produce a valid pre-invoice document",
+  );
+  assert.equal(
+    document.querySelector('[data-row-field="quantity"]')?.textContent?.trim(),
+    "۱۰",
+  );
+  assert.equal(screen.queryByRole("alert"), null);
+});
+
+test("ComplaintForm syncs required/minLength/validity, conditional reference, and Persian/Arabic phones without alert flooding", async () => {
+  const user = userEvent.setup({ document });
+  const { ComplaintForm } = await import("../app/ComplaintForm.tsx");
+  render(React.createElement(ComplaintForm));
+
+  const requestType = document.querySelector('[name="requestType"]');
+  const fullName = document.querySelector('[name="fullName"]');
+  const phone = document.querySelector('[name="phone"]');
+  const reference = document.querySelector('[name="reference"]');
+  const subject = document.querySelector('[name="subject"]');
+  const description = document.querySelector('[name="description"]');
+
+  assert.equal(fullName.required, true);
+  assert.equal(fullName.minLength, 3);
+  assert.equal(phone.required, true);
+  assert.equal(reference.required, false);
+  assert.equal(subject.required, true);
+  assert.equal(description.required, true);
+  assert.equal(description.minLength, 20);
+  assert.equal(fullName.getAttribute("aria-invalid"), "false");
+
+  // Switching to follow-up makes reference required dynamically.
+  await user.selectOptions(requestType, "پیگیری شکایت");
+  assert.equal(reference.required, true);
+
+  // Submitting empty form flags invalid controls without flooding role="alert".
+  await user.click(
+    screen.getByRole("button", { name: "بررسی و آماده‌سازی متن" }),
+  );
+  assert.equal(screen.queryByRole("alert"), null);
+  assert.equal(fullName.getAttribute("aria-invalid"), "true");
+  assert.equal(reference.getAttribute("aria-invalid"), "true");
+  assert.equal(document.activeElement, fullName);
+
+  // Switching back to new complaint clears the reference requirement and error.
+  await user.selectOptions(requestType, "ثبت شکایت جدید");
+  assert.equal(reference.required, false);
+  assert.equal(reference.getAttribute("aria-invalid"), "false");
+  assert.equal(reference.validity.valid, true);
+
+  // Filling valid values (including Arabic-Indic phone digits) prepares the draft.
+  await user.type(fullName, "محمد رضایی");
+  await user.type(phone, "٠٩١٢١٢٣٤٥٦٧");
+  await user.type(subject, "پیگیری سفارش");
+  await user.type(description, "شرح کامل و دقیق مشکل جهت بررسی واحد مدیریت ارسال می‌شود.");
+  await user.click(
+    screen.getByRole("button", { name: "بررسی و آماده‌سازی متن" }),
+  );
+  assert.ok(screen.getByText("پیش‌نویس شکایت یا پیگیری"));
+});
+
+test("App wraps site search in <search> and exposes dynamic submit button label", async () => {
+  const { default: App } = await import("../app/App.tsx");
+  render(React.createElement(App));
+
+  const searchLandmark = document.querySelector("search");
+  assert.ok(searchLandmark, "site search should be wrapped in a native <search> landmark");
+  const form = searchLandmark.querySelector("form.site-search");
+  assert.ok(form);
+  assert.equal(form.getAttribute("role"), null, "redundant role='search' should be removed");
+
+  const input = form.querySelector('input[type="search"]');
+  assert.equal(input.getAttribute("name"), "q");
+  assert.equal(input.getAttribute("enterkeyhint"), "search");
+
+  const submitBtn = form.querySelector('button[type="submit"]');
+  assert.equal(
+    submitBtn.getAttribute("aria-label"),
+    null,
+    "submit button must not override dynamic text with a static aria-label",
+  );
+  assert.equal(submitBtn.textContent.trim(), "جست‌وجو");
+});
+
+test("forms and calculator stylesheets use :user-invalid parity and field-sizing: content", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const [formsCss, rebarCss] = await Promise.all([
+    readFile(new URL("../app/globals/forms.css", import.meta.url), "utf8"),
+    readFile(new URL("../app/globals/rebar.css", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(formsCss, /\.form-grid\s+:is\(:user-invalid,\s*\[aria-invalid="true"\]\)/);
+  assert.match(
+    formsCss,
+    /\.quote-sheet\s+:is\(input:not\(\[type="checkbox"\]\),\s*select,\s*textarea\):is\(:user-invalid,\s*\[aria-invalid="true"\]\)/,
+  );
+  assert.match(
+    formsCss,
+    /\.quote-summary\s+:is\(input:not\(\[type="checkbox"\]\),\s*textarea\):is\(:user-invalid,\s*\[aria-invalid="true"\]\)/,
+  );
+  assert.match(rebarCss, /\.calculator-fields\s+input:is\(:user-invalid,\s*\[aria-invalid="true"\]\)/);
+  assert.match(rebarCss, /\.calculator-fields\s+input\s*\{[^}]*color:\s*var\(--ink\);/s);
+
+  // F-27: field-sizing: content on textareas (fixed width, bounded block size) and unit select.
+  assert.match(
+    formsCss,
+    /\.form-grid\s+textarea,\s*\.prepared-request\s+textarea\s*\{[^}]*field-sizing:\s*content;[^}]*width:\s*100%;[^}]*height:\s*auto;[^}]*min-block-size:\s*3lh;[^}]*max-block-size:\s*14lh;/s,
+  );
+  assert.match(
+    formsCss,
+    /\.quote-sheet\s+textarea\s*\{[^}]*field-sizing:\s*content;[^}]*width:\s*100%;[^}]*height:\s*auto;[^}]*min-block-size:\s*3lh;[^}]*max-block-size:\s*14lh;/s,
+  );
+  assert.match(
+    formsCss,
+    /\.quote-sheet\s+\.quote-qty-control\s+select\s*\{[^}]*field-sizing:\s*content;[^}]*width:\s*auto;[^}]*max-inline-size:\s*20ch;/s,
+  );
 });

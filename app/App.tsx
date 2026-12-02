@@ -98,25 +98,31 @@ export default function App({
 
             <div className="price-workspace" id={PRICE_WORKSPACE_ID}>
               <div className="price-workspace-tools">
-                <form className="site-search" role="search" onSubmit={submitSearch}>
-                  <label className="sr-only" htmlFor="site-search">
-                    جست‌وجوی محصول
-                  </label>
-                  <input
-                    id="site-search"
-                    type="search"
-                    placeholder="جست‌وجوی میلگرد، ورق، تیرآهن و…"
-                    value={workspace.search.input}
-                    onChange={(event) => workspace.setSearchInput(event.target.value)}
-                  />
-                  <button
-                    type="submit"
-                    aria-label="جست‌وجو"
-                    disabled={workspace.search.isSearching}
-                  >
-                    {workspace.search.isSearching ? "در حال جست‌وجو…" : "جست‌وجو"}
-                  </button>
-                </form>
+                <search>
+                  <form className="site-search" onSubmit={submitSearch}>
+                    <label className="sr-only" htmlFor="site-search">
+                      جست‌وجوی محصول
+                    </label>
+                    <input
+                      id="site-search"
+                      name="q"
+                      type="search"
+                      enterKeyHint="search"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      placeholder="جست‌وجوی میلگرد، ورق، تیرآهن و…"
+                      value={workspace.search.input}
+                      onChange={(event) => workspace.setSearchInput(event.target.value)}
+                    />
+                    <button
+                      type="submit"
+                      disabled={workspace.search.isSearching}
+                    >
+                      {workspace.search.isSearching ? "در حال جست‌وجو…" : "جست‌وجو"}
+                    </button>
+                  </form>
+                </search>
 
                 <p className="search-status" role="status" aria-live="polite">
                   {workspace.search.statusMessage}

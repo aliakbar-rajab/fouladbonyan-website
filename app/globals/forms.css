@@ -62,8 +62,14 @@
 
 .form-grid textarea,
 .prepared-request textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 3lh;
+  max-block-size: 14lh;
   resize: vertical;
   line-height: 1.8;
+  text-align: start;
 }
 
 .form-grid input:focus,
@@ -74,7 +80,7 @@
   border-color: #9b7200;
 }
 
-.form-grid [aria-invalid="true"] {
+.form-grid :is(:user-invalid, [aria-invalid="true"]) {
   border-color: #b3261e;
   background: #fff8f7;
 }
@@ -129,7 +135,8 @@
 }
 
 .prepared-request textarea {
-  min-height: 16rem;
+  min-block-size: 6lh;
+  max-block-size: 18lh;
 }
 
 .prepared-actions {
@@ -256,7 +263,13 @@
 }
 
 .quote-sheet textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 3lh;
+  max-block-size: 14lh;
   resize: vertical;
+  text-align: start;
 }
 
 .quote-sheet input::placeholder,
@@ -272,14 +285,14 @@
   box-shadow: 0 0 0 3px var(--qs-focus);
 }
 
-.quote-sheet [aria-invalid="true"] {
+.quote-sheet :is(input:not([type="checkbox"]), select, textarea):is(:user-invalid, [aria-invalid="true"]) {
   border-color: #b3261e;
   background-color: #fff8f7;
 }
 
 .quote-qty-control {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 5.5rem;
+  grid-template-columns: minmax(0, 1fr) auto;
   border-radius: 10px;
 }
 
@@ -299,6 +312,10 @@
 }
 
 .quote-sheet .quote-qty-control select {
+  field-sizing: content;
+  width: auto;
+  min-inline-size: 4rem;
+  max-inline-size: 20ch;
   margin-inline-start: -1px;
   padding-inline: 0.55rem;
   border-start-start-radius: 0;
@@ -710,7 +727,7 @@
   color: #6f727a;
 }
 
-.quote-summary [aria-invalid="true"] {
+.quote-summary :is(input:not([type="checkbox"]), textarea):is(:user-invalid, [aria-invalid="true"]) {
   border-color: #ff8a80;
   background-color: #2a1816;
 }
@@ -772,17 +789,27 @@
   font-size: 1rem;
   font-weight: 900;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  translate: 0 0;
+  transition: box-shadow 0.15s ease, filter 0.15s ease;
 }
 
 .quote-submit:hover {
   filter: brightness(1.05);
   box-shadow: 0 10px 30px rgb(246 181 0 / 32%);
-  transform: translateY(-1px);
 }
 
-.quote-submit:active {
-  transform: none;
+@media (prefers-reduced-motion: no-preference) {
+  .quote-submit {
+    transition: translate 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  }
+
+  .quote-submit:hover {
+    translate: 0 -1px;
+  }
+
+  .quote-submit:active {
+    translate: 0 0;
+  }
 }
 
 .quote-privacy {
@@ -867,13 +894,23 @@
     -webkit-backdrop-filter: blur(16px);
     backdrop-filter: blur(16px);
     box-shadow: 0 -8px 28px rgb(0 0 0 / 28%);
-    transition: transform 0.25s ease, opacity 0.25s ease;
+    translate: 0 0;
+    transition: opacity 0.2s ease;
   }
 
   .quote-dock--hidden {
     opacity: 0;
-    transform: translateY(110%);
     pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .quote-dock {
+      transition: translate 0.25s ease, opacity 0.25s ease;
+    }
+
+    .quote-dock--hidden {
+      translate: 0 110%;
+    }
   }
 
   .quote-dock-call {
@@ -935,18 +972,5 @@
   .form-submit,
   .prepared-actions > * {
     width: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .quote-dock,
-  .quote-submit,
-  .quote-add,
-  .quote-call {
-    transition: none;
-  }
-
-  .quote-submit:hover {
-    transform: none;
   }
 }

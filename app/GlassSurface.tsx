@@ -6,7 +6,17 @@ import {
   type ReactNode,
 } from "react";
 
-const emptySubscribe = () => () => {};
+const REDUCED_TRANSPARENCY_QUERY = "(prefers-reduced-transparency: reduce)";
+
+function subscribeSvgCapability(onStoreChange: () => void) {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const query = window.matchMedia(REDUCED_TRANSPARENCY_QUERY);
+  query.addEventListener("change", onStoreChange);
+  return () => query.removeEventListener("change", onStoreChange);
+}
+
 const getSvgClientSnapshot = () => supportsSVGFilters();
 const getSvgServerSnapshot = () => false;
 
@@ -68,43 +78,38 @@ const VARIANTS = {
 export type GlassSurfaceProps = {
   children?: ReactNode;
   variant?: keyof typeof VARIANTS;
+  effect?: "refraction" | "frosted";
   className?: string;
 };
 
 /*
- * Safari and Firefox accept `backdrop-filter: url(...)` in the parser but do
- * not actually resolve the filter reference, which renders the pane as an
- * untouched hole. Feature-detect the property and exclude those two engines,
- * then fall back to a conventional frosted pane.
+ * Feature-detect `backdrop-filter: url(#...)` via `CSS.supports` (no UA
+ * sniffing) and disable SVG refraction whenever the user requests reduced
+ * transparency.
  */
-let svgFilterSupport: boolean | null = null;
-
 function supportsSVGFilters(): boolean {
-  if (svgFilterSupport !== null) return svgFilterSupport;
-
   if (typeof window === "undefined" || typeof document === "undefined") {
     return false;
   }
 
-  const isWebkit =
-    /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
-  const isFirefox = /Firefox/.test(navigator.userAgent);
-
-  if (isWebkit || isFirefox) {
-    svgFilterSupport = false;
+  if (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(REDUCED_TRANSPARENCY_QUERY).matches
+  ) {
     return false;
   }
 
-  const probe = document.createElement("div");
-  probe.style.backdropFilter = "url(#glass-filter-probe)";
-  svgFilterSupport = probe.style.backdropFilter !== "";
-
-  return svgFilterSupport;
+  return (
+    typeof CSS !== "undefined" &&
+    typeof CSS.supports === "function" &&
+    CSS.supports("backdrop-filter", "url(#x)")
+  );
 }
 
 export default function GlassSurface({
   children,
   variant = "panel",
+  effect = variant === "chip" ? "frosted" : "refraction",
   className = "",
 }: GlassSurfaceProps) {
   const { borderWidth, blur, distortionScale, redOffset, greenOffset, blueOffset } =
@@ -122,32 +127,58 @@ export default function GlassSurface({
   const gaussianBlurRef = useRef<SVGFEGaussianBlurElement>(null);
 
   const svgSupported = useSyncExternalStore(
-    emptySubscribe,
+    subscribeSvgCapability,
     getSvgClientSnapshot,
     getSvgServerSnapshot,
   );
+  const useSvg = effect === "refraction" && svgSupported;
 
   useEffect(() => {
-    if (!svgSupported) return;
     const container = containerRef.current;
     if (!container) return;
+    if (!useSvg) {
+      container.style.removeProperty("--filter-id");
+      return;
+    }
 
     /* CSSOM writes are exempt from `style-src`, so this is the one channel a
        per-instance value can reach the pane through. Nothing paints with it
        until `.glass-surface--svg` lands, which is client-only anyway. */
     container.style.setProperty("--filter-id", `url(#${filterId})`);
 
-    const apply = () => {
-      const rect = container.getBoundingClientRect();
-      const actualWidth = Math.max(Math.round(rect.width || 400), 10);
-      const actualHeight = Math.max(Math.round(rect.height || 200), 10);
-      const edgeSize = Math.min(actualWidth, actualHeight) * (borderWidth * 0.5);
+    let lastWidth = -1;
+    let lastHeight = -1;
+    let lastRadius = -1;
+
+    const apply = (measuredWidth?: number, measuredHeight?: number) => {
+      let rawWidth = measuredWidth ?? container.clientWidth;
+      let rawHeight = measuredHeight ?? container.clientHeight;
+      if (!rawWidth || !rawHeight) {
+        const rect = container.getBoundingClientRect();
+        rawWidth = rect.width;
+        rawHeight = rect.height;
+      }
+      const actualWidth = Math.max(Math.round(rawWidth || 400), 10);
+      const actualHeight = Math.max(Math.round(rawHeight || 200), 10);
       /* Whatever radius the stylesheet gave this pane — read per pass so a
          responsive rule cannot leave the map cornered differently. */
       const borderRadius =
         Number.parseFloat(
           getComputedStyle(container).borderTopLeftRadius || "0",
         ) || 0;
+
+      if (
+        actualWidth === lastWidth &&
+        actualHeight === lastHeight &&
+        borderRadius === lastRadius
+      ) {
+        return;
+      }
+      lastWidth = actualWidth;
+      lastHeight = actualHeight;
+      lastRadius = borderRadius;
+
+      const edgeSize = Math.min(actualWidth, actualHeight) * (borderWidth * 0.5);
 
       const svgContent = `
         <svg viewBox="0 0 ${actualWidth} ${actualHeight}" xmlns="http://www.w3.org/2000/svg">
@@ -192,33 +223,29 @@ export default function GlassSurface({
     let frame = 0;
     let observer: ResizeObserver | null = null;
 
-    const safeApply = () => {
-      if (applied && frame && typeof cancelAnimationFrame !== "undefined") cancelAnimationFrame(frame);
+    const safeApply = (measuredWidth?: number, measuredHeight?: number) => {
+      if (applied && frame && typeof cancelAnimationFrame !== "undefined") {
+        cancelAnimationFrame(frame);
+      }
       if (typeof requestAnimationFrame !== "undefined") {
         frame = requestAnimationFrame(() => {
-          apply();
+          apply(measuredWidth, measuredHeight);
           applied = true;
         });
       } else {
-        apply();
+        apply(measuredWidth, measuredHeight);
         applied = true;
       }
     };
 
-    const initialRect = container.getBoundingClientRect();
-    const isNearViewport =
-      initialRect.top < (window.innerHeight || 800) + 300 && initialRect.bottom > -300;
-
     let intersectionObserver: IntersectionObserver | null = null;
 
-    if (isNearViewport) {
-      apply();
-      applied = true;
-    } else if (typeof IntersectionObserver !== "undefined") {
+    if (typeof IntersectionObserver !== "undefined") {
       intersectionObserver = new IntersectionObserver(
         (entries) => {
-          if (entries[0]?.isIntersecting) {
-            apply();
+          const entry = entries[0];
+          if (entry?.isIntersecting) {
+            apply(entry.boundingClientRect.width, entry.boundingClientRect.height);
             applied = true;
             intersectionObserver?.disconnect();
             intersectionObserver = null;
@@ -228,23 +255,17 @@ export default function GlassSurface({
       );
       intersectionObserver.observe(container);
     } else {
-      // Fallback if no IntersectionObserver
-      if (typeof requestIdleCallback !== "undefined") {
-        requestIdleCallback(() => {
-          apply();
-          applied = true;
-        });
-      } else {
-        window.setTimeout(() => {
-          apply();
-          applied = true;
-        }, 100);
-      }
+      apply();
+      applied = true;
     }
 
     if (typeof ResizeObserver !== "undefined") {
-      observer = new ResizeObserver(() => {
-        if (applied) {
+      observer = new ResizeObserver((entries) => {
+        if (!applied) return;
+        const box = entries[0]?.borderBoxSize?.[0];
+        if (box) {
+          safeApply(box.inlineSize, box.blockSize);
+        } else {
           safeApply();
         }
       });
@@ -259,7 +280,7 @@ export default function GlassSurface({
       intersectionObserver?.disconnect();
     };
   }, [
-    svgSupported,
+    useSvg,
     borderWidth,
     blur,
     distortionScale,
@@ -274,10 +295,15 @@ export default function GlassSurface({
   return (
     <div
       ref={containerRef}
-      className={`glass-surface ${svgSupported ? "glass-surface--svg" : "glass-surface--fallback"} ${className}`.trim()}
+      className={`glass-surface ${useSvg ? "glass-surface--svg" : "glass-surface--fallback"} ${className}`.trim()}
     >
-      {svgSupported ? (
-        <svg className="glass-surface__filter" xmlns="http://www.w3.org/2000/svg">
+      {useSvg ? (
+        <svg
+          className="glass-surface__filter"
+          aria-hidden="true"
+          focusable="false"
+          xmlns="http://www.w3.org/2000/svg"
+        >
           <defs>
             <filter
               id={filterId}

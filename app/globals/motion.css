@@ -1,14 +1,11 @@
+/*
+ * Motion policy: spatial movement, scaling, and ambient animations opt in per
+ * component via `@media (prefers-reduced-motion: no-preference)`, while subtle
+ * color, border, and opacity feedback remains active. Smooth scrolling is
+ * disabled whenever reduced motion is requested.
+ */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
   }
 }

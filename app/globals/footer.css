@@ -10,6 +10,8 @@
   position: relative;
   isolation: isolate;
   overflow: clip;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 32rem;
   padding-block: 2.15rem 1.15rem;
   background: #000000;
   color: #e6e3df;
@@ -27,6 +29,31 @@
   opacity: 0.65;
   mix-blend-mode: screen;
   mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.25) 12%, #000 35%, #000 100%);
+}
+
+/* Pure CSS ambient sheen for the sticky secondary nav strip — preserves the
+   header's atmospheric depth without mounting an extra always-on WebGL2 context. */
+.light-pillar-container--static {
+  opacity: 0.85;
+  mask-image: none;
+  background:
+    radial-gradient(
+      ellipse 46% 145% at 52% 0%,
+      rgb(255 255 255 / 12%) 0%,
+      rgb(212 218 224 / 5%) 42%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 34% 120% at 22% 100%,
+      rgb(246 181 0 / 7%) 0%,
+      transparent 72%
+    ),
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(255 255 255 / 4%) 50%,
+      transparent 100%
+    );
 }
 
 .light-pillar-container canvas {
@@ -118,12 +145,17 @@
 }
 
 .fg-glass:hover {
-  transform: translateY(-2px);
   border-color: rgba(255, 255, 255, 0.14);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
     inset 0 0 12px 0 rgba(255, 255, 255, 0.02),
     0 14px 34px -4px rgba(10, 12, 14, 0.42);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fg-glass:hover {
+    translate: 0 -2px;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -233,18 +265,31 @@
   color: #5fdd90;
   font-size: 0.9rem;
   font-weight: 800;
+  translate: 0 0;
   transition:
-    background 0.2s ease,
+    background-color 0.2s ease,
     border-color 0.2s ease,
-    color 0.2s ease,
-    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    color 0.2s ease;
 }
 
 .footer-whatsapp:hover {
   background: rgba(37, 211, 102, 0.14);
   border-color: rgba(37, 211, 102, 0.42);
   color: #8ff0b4;
-  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .footer-whatsapp {
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease,
+      translate 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .footer-whatsapp:hover {
+    translate: 0 -1px;
+  }
 }
 
 .footer-whatsapp-icon {
@@ -294,9 +339,8 @@
   color: #c4bfb7;
   font-size: 0.93rem;
   line-height: 1.35;
-  transition:
-    color 0.18s ease,
-    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  translate: 0 0;
+  transition: color 0.18s ease;
 }
 
 .footer-link-list a::before {
@@ -307,19 +351,38 @@
   border-radius: 50%;
   background: currentColor;
   opacity: 0.38;
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
+  scale: 1;
+  transition: opacity 0.18s ease;
 }
 
 .footer-link-list a:hover {
   color: var(--brand-yellow);
-  transform: translateX(-3px);
 }
 
 .footer-link-list a:hover::before {
   opacity: 1;
-  transform: scale(1.7);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .footer-link-list a {
+    transition:
+      color 0.18s ease,
+      translate 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .footer-link-list a::before {
+    transition:
+      opacity 0.18s ease,
+      scale 0.18s ease;
+  }
+
+  .footer-link-list a:hover {
+    translate: -3px 0;
+  }
+
+  .footer-link-list a:hover::before {
+    scale: 1.7;
+  }
 }
 
 /* Management contacts carry a name as well as a number, so they drop the
@@ -385,6 +448,9 @@
 }
 
 .footer-call {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   margin-top: auto;
   min-height: 2.85rem;
   display: flex;
@@ -397,24 +463,48 @@
   font-size: 1.04rem;
   font-weight: 900;
   letter-spacing: 0.01em;
+  translate: 0 0;
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.5),
     inset 0 -1px 0 0 rgba(120, 78, 0, 0.35),
     0 6px 20px -5px rgba(246, 181, 0, 0.45);
-  transition:
-    background 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: box-shadow 0.2s ease;
+}
+
+.footer-call::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(140deg, #ffd455 0%, #ffc11a 46%, #e8a600 100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
 }
 
 .footer-call:hover {
-  background: linear-gradient(140deg, #ffd455 0%, #ffc11a 46%, #e8a600 100%);
   color: var(--ink);
-  transform: translateY(-1px);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.6),
     inset 0 -1px 0 0 rgba(120, 78, 0, 0.35),
     0 10px 28px -5px rgba(246, 181, 0, 0.55);
+}
+
+.footer-call:hover::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .footer-call {
+    transition:
+      box-shadow 0.2s ease,
+      translate 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .footer-call:hover {
+    translate: 0 -1px;
+  }
 }
 
 .footer-call-icon {
@@ -490,14 +580,24 @@
   color: #f0b52a;
   font-size: 0.88rem;
   font-weight: 800;
-  transition:
-    color 0.18s ease,
-    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  translate: 0 0;
+  transition: color 0.18s ease;
 }
 
 .footer-lines-map:hover {
   color: #ffd15e;
-  transform: translateX(-3px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .footer-lines-map {
+    transition:
+      color 0.18s ease,
+      translate 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .footer-lines-map:hover {
+    translate: -3px 0;
+  }
 }
 
 /*
@@ -563,7 +663,12 @@
     inset 0 0 12px 0 rgba(255, 255, 255, 0.02),
     0 6px 18px -2px rgba(10, 12, 14, 0.4),
     0 0 14px -4px rgba(246, 181, 0, 0.16);
-  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fg-pill:hover {
+    translate: 0 -1px;
+  }
 }
 
 .fg-pill:hover .fg-pill-link {
@@ -762,19 +867,5 @@ address.fg-chip-content {
 
   .footer-base-legal {
     margin-inline-start: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fg-glass,
-  .fg-glass:hover,
-  .fg-pill,
-  .fg-pill:hover,
-  .footer-whatsapp:hover,
-  .footer-call:hover,
-  .footer-link-list a:hover,
-  .footer-lines-map:hover {
-    transform: none;
-    transition: none;
   }
 }

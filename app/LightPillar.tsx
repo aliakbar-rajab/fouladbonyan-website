@@ -34,27 +34,27 @@ const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render/i
 const INTEGRATED_GPU =
   /intel|\buhd\b|iris|hd graphics|radeon\(tm\) graphics|radeon graphics|vega \d|mali|adreno|powervr/i;
 
-function readGpuRenderer(): string | null {
+function readRendererFromContext(gl: WebGL2RenderingContext): string | null {
   try {
-    const probe = document.createElement("canvas");
-    // Same preference the high tier asks for, so a dual-GPU laptop reports
-    // the discrete card it would actually render on.
-    const gl = probe.getContext("webgl2", { powerPreference: "high-performance" });
-    if (!gl) return null;
     const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
     const renderer: unknown = gl.getParameter(
       debugInfo ? debugInfo.UNMASKED_RENDERER_WEBGL : gl.RENDERER,
     );
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
     return typeof renderer === "string" ? renderer : null;
   } catch {
     return null;
   }
 }
 
-function detectQuality(): QualityTier {
-  if (window.matchMedia("(pointer: coarse)").matches) return QUALITY_TIERS.low;
-  const renderer = readGpuRenderer();
+function detectQuality(gl?: WebGL2RenderingContext | null): QualityTier {
+  if (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches
+  ) {
+    return QUALITY_TIERS.low;
+  }
+  const renderer = gl ? readRendererFromContext(gl) : null;
   if (renderer && SOFTWARE_RENDERER.test(renderer)) return QUALITY_TIERS.low;
   if (renderer && INTEGRATED_GPU.test(renderer)) return QUALITY_TIERS.medium;
   if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) {
@@ -65,8 +65,10 @@ function detectQuality(): QualityTier {
 
 let detectedTier: QualityTier | null = null;
 
-function pickQuality(): QualityTier {
-  detectedTier ??= detectQuality();
+function pickQuality(gl?: WebGL2RenderingContext | null): QualityTier {
+  if (!detectedTier) {
+    detectedTier = detectQuality(gl);
+  }
   return detectedTier;
 }
 
@@ -195,7 +197,11 @@ function createProgram(gl: WebGL2RenderingContext, fragmentSource: string) {
   return program;
 }
 
-export function LightPillar() {
+type LightPillarProps = {
+  placement?: "header" | "footer";
+};
+
+export function LightPillar({ placement = "header" }: LightPillarProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -219,15 +225,19 @@ export function LightPillar() {
     let canvas: HTMLCanvasElement | null = null;
     let frame: number | null = null;
     let isInitialized = false;
+    let isContextLost = false;
 
-    const tier = pickQuality();
-    const pixelRatio = tier.pixelRatio || Math.min(window.devicePixelRatio || 1, 2);
+    let tier: QualityTier = detectedTier ?? QUALITY_TIERS.medium;
+    let pixelRatio = tier.pixelRatio || Math.min(window.devicePixelRatio || 1, 2);
+    let frameTime = 1000 / tier.fps;
 
-    let offsetLeft = 0;
     let offsetBottom = 0;
     let viewportWidth = 1;
     let viewportHeight = 1;
-    let isVisible = true;
+    let isVisible = typeof IntersectionObserver === "undefined";
+    let isTabHidden =
+      typeof document !== "undefined" ? document.hidden : false;
+    let isContentSkipped = false;
 
     const motionQuery =
       typeof window.matchMedia === "function"
@@ -239,36 +249,59 @@ export function LightPillar() {
     let uWindowResolution: WebGLUniformLocation | null = null;
     let uCanvasOffset: WebGLUniformLocation | null = null;
 
-    const readGeometry = () => {
-      const rect = container.getBoundingClientRect();
-      viewportWidth = window.innerWidth || 1;
-      viewportHeight = window.innerHeight || 1;
-      offsetLeft = rect.left;
-      offsetBottom = viewportHeight - rect.bottom;
-    };
-
     const resize = () => {
-      if (!canvas || !gl) return;
+      if (!canvas || !gl || isContextLost) return;
       const width = container.clientWidth || 1;
       const height = container.clientHeight || 1;
+      viewportWidth = window.innerWidth || width;
+      viewportHeight = window.innerHeight || height;
+      offsetBottom =
+        placement === "footer" ? 0 : Math.max(0, viewportHeight - height);
       canvas.width = Math.round(width * pixelRatio);
       canvas.height = Math.round(height * pixelRatio);
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
 
     const render = (time: number) => {
-      if (!gl || !program || !uCanvasOffset || !uWindowResolution || !uTime) return;
-      gl.uniform2f(uCanvasOffset, offsetLeft, offsetBottom);
+      if (
+        !gl ||
+        !program ||
+        isContextLost ||
+        !uCanvasOffset ||
+        !uWindowResolution ||
+        !uTime
+      ) {
+        return;
+      }
+      gl.uniform2f(uCanvasOffset, 0, offsetBottom);
       gl.uniform2f(uWindowResolution, viewportWidth, viewportHeight);
       gl.uniform1f(uTime, time);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
 
     let lastTime = performance.now();
-    const frameTime = 1000 / tier.fps;
+
+    const shouldAnimate = () =>
+      isInitialized &&
+      !isDestroyed &&
+      !isContextLost &&
+      !reducedMotion &&
+      isVisible &&
+      !isTabHidden &&
+      !isContentSkipped;
+
+    const stopLoop = () => {
+      if (frame !== null && typeof cancelAnimationFrame !== "undefined") {
+        cancelAnimationFrame(frame);
+      }
+      frame = null;
+    };
 
     const animate = (currentTime: number) => {
-      if (isDestroyed) return;
+      if (!shouldAnimate()) {
+        frame = null;
+        return;
+      }
       const delta = currentTime - lastTime;
       if (delta >= frameTime) {
         render((currentTime - globalClockStart) * 0.001 * 0.15);
@@ -278,17 +311,75 @@ export function LightPillar() {
     };
 
     const startOrStopLoop = () => {
-      if (!isInitialized) return;
-      if (reducedMotion || !isVisible) {
-        if (frame && typeof cancelAnimationFrame !== "undefined") cancelAnimationFrame(frame);
-        frame = null;
-        if (reducedMotion) render(3.4);
+      if (!isInitialized || isContextLost) {
+        stopLoop();
         return;
       }
-      if (!frame && typeof requestAnimationFrame !== "undefined") {
+      if (!shouldAnimate()) {
+        stopLoop();
+        if (reducedMotion && isVisible && !isTabHidden && !isContentSkipped) {
+          render(3.4);
+        }
+        return;
+      }
+      if (frame === null && typeof requestAnimationFrame !== "undefined") {
         lastTime = performance.now();
         frame = requestAnimationFrame(animate);
       }
+    };
+
+    const setupPipeline = (): boolean => {
+      if (!gl) return false;
+      program = createProgram(gl, fragmentShader(tier));
+      if (!program) return false;
+
+      buffer = gl.createBuffer();
+      if (!buffer) {
+        gl.deleteProgram(program);
+        program = null;
+        return false;
+      }
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+        gl.STATIC_DRAW,
+      );
+      const positionLocation = gl.getAttribLocation(program, "position");
+      gl.enableVertexAttribArray(positionLocation);
+      gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+
+      gl.useProgram(program);
+      uTime = gl.getUniformLocation(program, "uTime");
+      uWindowResolution = gl.getUniformLocation(program, "uWindowResolution");
+      uCanvasOffset = gl.getUniformLocation(program, "uCanvasOffset");
+      gl.uniform1f(gl.getUniformLocation(program, "uPixelRatio"), pixelRatio);
+      return true;
+    };
+
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      isContextLost = true;
+      stopLoop();
+      program = null;
+      buffer = null;
+      uTime = null;
+      uWindowResolution = null;
+      uCanvasOffset = null;
+    };
+
+    const onContextRestored = () => {
+      if (isDestroyed || !gl) return;
+      isContextLost = false;
+      if (!setupPipeline()) return;
+      resize();
+      render(
+        reducedMotion
+          ? 3.4
+          : (performance.now() - globalClockStart) * 0.001 * 0.15,
+      );
+      startOrStopLoop();
     };
 
     const initWebGL = () => {
@@ -315,7 +406,8 @@ export function LightPillar() {
             antialias: false,
             depth: false,
             stencil: false,
-            powerPreference: tier === QUALITY_TIERS.high ? "high-performance" : "low-power",
+            powerPreference:
+              detectedTier === QUALITY_TIERS.high ? "high-performance" : "low-power",
           });
         }
       } catch {
@@ -325,55 +417,35 @@ export function LightPillar() {
         return;
       }
 
-      program = createProgram(gl, fragmentShader(tier));
-      if (!program) {
+      // Read GPU capability once from this live context instead of spinning up
+      // a throwaway probe WebGL2 context.
+      tier = pickQuality(gl);
+      pixelRatio = tier.pixelRatio || Math.min(window.devicePixelRatio || 1, 2);
+      frameTime = 1000 / tier.fps;
+
+      canvas.addEventListener("webglcontextlost", onContextLost);
+      canvas.addEventListener("webglcontextrestored", onContextRestored);
+
+      if (!setupPipeline()) {
         return;
       }
 
-      buffer = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(
-        gl.ARRAY_BUFFER,
-        new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
-        gl.STATIC_DRAW,
-      );
-      const positionLocation = gl.getAttribLocation(program, "position");
-      gl.enableVertexAttribArray(positionLocation);
-      gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
-
-      gl.useProgram(program);
-      uTime = gl.getUniformLocation(program, "uTime");
-      uWindowResolution = gl.getUniformLocation(program, "uWindowResolution");
-      uCanvasOffset = gl.getUniformLocation(program, "uCanvasOffset");
-      gl.uniform1f(gl.getUniformLocation(program, "uPixelRatio"), pixelRatio);
-
       container.replaceChildren(canvas);
       resize();
-      readGeometry();
-      render((performance.now() - globalClockStart) * 0.001 * 0.15);
+      render(
+        reducedMotion
+          ? 3.4
+          : (performance.now() - globalClockStart) * 0.001 * 0.15,
+      );
       startOrStopLoop();
     };
 
-    /*
-     * Only the reduced-motion still frame needs redrawing here: it is on
-     * screen and not looping, so it has to follow the scroll to stay lined up
-     * with its sibling strips. A strip that is off screen draws nothing -- it
-     * used to redraw the full shader on every scroll event while paused, which
-     * meant the footer (once visited) re-rendered at full size for every
-     * scroll tick anywhere on the page. The IntersectionObserver re-reads
-     * geometry and restarts the loop the moment a strip comes back into range.
-     */
     const onResize = () => {
       if (!isInitialized) return;
       resize();
-      readGeometry();
-      if (reducedMotion && isVisible) render(3.4);
-    };
-
-    const onScroll = () => {
-      if (!isInitialized || !isVisible) return;
-      readGeometry();
-      if (reducedMotion) render(3.4);
+      if (reducedMotion && isVisible && !isTabHidden && !isContentSkipped) {
+        render(3.4);
+      }
     };
 
     const onMotionChange = (event: MediaQueryListEvent) => {
@@ -381,14 +453,28 @@ export function LightPillar() {
       startOrStopLoop();
     };
 
-    // Check if container is in or near the current viewport
-    const initialRect = container.getBoundingClientRect();
-    const vHeight = typeof window !== "undefined" && window.innerHeight ? window.innerHeight : 800;
-    const isNearViewport = initialRect.top < vHeight + 300 && initialRect.bottom > -300;
+    const onVisibilityChange = () => {
+      isTabHidden = document.hidden;
+      startOrStopLoop();
+    };
 
-    if (isNearViewport) {
-      initWebGL();
-    }
+    // Listen to `contentvisibilityautostatechange` on the nearest
+    // content-visibility ancestor (e.g. `.site-footer`) so offscreen sections
+    // skipped by the browser's rendering engine pause WebGL immediately.
+    const contentVisibilityHost =
+      (placement === "footer" ? container.closest(".site-footer") : null) ??
+      container;
+    const onContentVisibilityChange = (event: Event) => {
+      const skipped = (event as Event & { skipped?: boolean }).skipped;
+      if (typeof skipped === "boolean") {
+        isContentSkipped = skipped;
+        startOrStopLoop();
+      }
+    };
+    contentVisibilityHost.addEventListener(
+      "contentvisibilityautostatechange",
+      onContentVisibilityChange,
+    );
 
     const intersectionObserver =
       typeof IntersectionObserver !== "undefined"
@@ -398,45 +484,54 @@ export function LightPillar() {
               isVisible = entry?.isIntersecting ?? true;
               if (isVisible && !isInitialized) {
                 initWebGL();
+                return;
               }
               if (isInitialized) {
-                readGeometry();
                 startOrStopLoop();
               }
             },
             { rootMargin: "300px", threshold: 0.01 },
           )
         : null;
-    intersectionObserver?.observe(container);
+
+    if (intersectionObserver) {
+      intersectionObserver.observe(container);
+    } else {
+      initWebGL();
+    }
 
     const resizeObserver =
       typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver((entries) => {
-            if (entries.some((entry) => entry.target === container)) onResize();
-            else onScroll();
-          })
+        ? new ResizeObserver(() => onResize())
         : null;
     resizeObserver?.observe(container);
-    resizeObserver?.observe(document.documentElement);
 
     window.addEventListener("resize", onResize, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("visibilitychange", onVisibilityChange);
     motionQuery?.addEventListener("change", onMotionChange);
 
     return () => {
       isDestroyed = true;
-      if (frame && typeof cancelAnimationFrame !== "undefined") cancelAnimationFrame(frame);
+      stopLoop();
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       motionQuery?.removeEventListener("change", onMotionChange);
+      contentVisibilityHost.removeEventListener(
+        "contentvisibilityautostatechange",
+        onContentVisibilityChange,
+      );
+      canvas?.removeEventListener("webglcontextlost", onContextLost);
+      canvas?.removeEventListener("webglcontextrestored", onContextRestored);
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
-      if (gl && program) gl.deleteProgram(program);
-      if (gl && buffer) gl.deleteBuffer(buffer);
-      if (gl) gl.getExtension("WEBGL_lose_context")?.loseContext();
-      if (canvas) canvas.remove();
+      if (gl && !isContextLost) {
+        if (program) gl.deleteProgram(program);
+        if (buffer) gl.deleteBuffer(buffer);
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+      }
+      canvas?.remove();
     };
-  }, []);
+  }, [placement]);
 
   return (
     <div ref={containerRef} className="light-pillar-container" aria-hidden="true" />

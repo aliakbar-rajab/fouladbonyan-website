@@ -68,14 +68,21 @@ body {
 }
 
 .hero-image {
-  transform: scale(1.045);
-  transition:
-    opacity 1100ms ease,
-    transform 9s cubic-bezier(0.2, 0.7, 0.2, 1);
+  scale: 1;
+  transition: opacity 200ms ease;
 }
 
-.hero-image.is-active {
-  transform: scale(1);
+@media (prefers-reduced-motion: no-preference) {
+  .hero-image {
+    scale: 1.045;
+    transition:
+      opacity 1100ms ease,
+      scale 9s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .hero-image.is-active {
+    scale: 1;
+  }
 }
 
 .hero-image img {
@@ -153,6 +160,9 @@ body {
 }
 
 .hero-actions .hero-price-jump {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   order: -1;
   border-color: rgb(255 212 90 / 56%);
   background: linear-gradient(135deg, var(--bronze-300), var(--bronze-500));
@@ -162,10 +172,25 @@ body {
     0 14px 36px rgb(215 146 0 / 18%);
 }
 
+.hero-actions .hero-price-jump::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(135deg, #f7d697, #d49749);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
 .hero-actions .hero-price-jump:hover {
   border-color: #f7d697;
-  background: linear-gradient(135deg, #f7d697, #d49749);
   box-shadow: 0 18px 44px rgb(215 146 0 / 26%);
+}
+
+.hero-actions .hero-price-jump:hover::before {
+  opacity: 1;
 }
 
 .hero-actions a {
@@ -283,7 +308,12 @@ body {
   background: var(--brand-yellow);
   color: var(--ink);
   box-shadow: 0 4px 18px rgba(246, 181, 0, 0.4);
-  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .carousel-controls > button:hover {
+    translate: 0 -1px;
+  }
 }
 
 .hero-category .hero-content {
@@ -422,9 +452,11 @@ body {
     linear-gradient(145deg, rgb(255 255 255 / 6%), transparent 38%),
     #101519;
   color: #fff;
+  translate: 0 0;
   box-shadow:
     inset 0 1px rgb(255 255 255 / 10%),
     0 18px 42px rgb(0 0 0 / 24%);
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
 }
 
 .category-card picture {
@@ -467,9 +499,18 @@ body {
 }
 
 .category-card:hover {
-  transform: translateY(-6px);
   border-color: rgb(246 181 0 / 42%);
   box-shadow: 0 26px 56px rgb(0 0 0 / 38%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .category-card {
+    transition: border-color 0.22s ease, box-shadow 0.22s ease, translate 0.22s ease;
+  }
+
+  .category-card:hover {
+    translate: 0 -6px;
+  }
 }
 
 .category-card.is-active {
@@ -685,7 +726,12 @@ body {
 .overview-action-link:hover {
   background: var(--brand-yellow);
   color: var(--ink);
-  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .overview-action-link:hover {
+    translate: 0 -1px;
+  }
 }
 
 .overview-status-badge {
@@ -855,11 +901,17 @@ body {
 .row-expand-cell button svg {
   width: 1rem;
   height: 1rem;
-  transition: transform 180ms ease;
+  rotate: 0deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .row-expand-cell button svg {
+    transition: rotate 180ms ease;
+  }
 }
 
 .row-expand-cell button[aria-expanded="true"] svg {
-  transform: rotate(180deg);
+  rotate: 180deg;
 }
 
 .row-quote-cell a {
@@ -1153,7 +1205,8 @@ body {
   padding: 0.5rem 1rem;
   text-decoration: none;
   color: inherit;
-  transition: background 200ms ease, transform 200ms ease;
+  translate: 0 0;
+  transition: background-color 200ms ease;
   border-radius: 10px;
 }
 
@@ -1164,7 +1217,17 @@ body {
 
 .knowledge-feature-card:hover {
   background: rgba(246, 181, 0, 0.08);
-  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .quote-feature-item,
+  .knowledge-feature-card {
+    transition: background-color 200ms ease, translate 200ms ease;
+  }
+
+  .knowledge-feature-card:hover {
+    translate: 0 -2px;
+  }
 }
 
 .knowledge-feature-card:hover strong {
@@ -1219,12 +1282,22 @@ body {
   color: #7b8a94;
   margin-inline-start: auto;
   flex-shrink: 0;
-  transition: transform 200ms ease, color 200ms ease;
+  translate: 0 0;
+  transition: color 200ms ease;
 }
 
 .knowledge-feature-card:hover .knowledge-feature-arrow {
-  transform: translateX(-3px);
   color: #ffd45a;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .knowledge-feature-arrow {
+    transition: translate 200ms ease, color 200ms ease;
+  }
+
+  .knowledge-feature-card:hover .knowledge-feature-arrow {
+    translate: -3px 0;
+  }
 }
 
 /* Central Divider with Glowing Node */
@@ -1310,11 +1383,21 @@ body {
   width: 42px;
   height: 42px;
   filter: drop-shadow(0 0 10px rgba(246, 181, 0, 0.35));
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  translate: 0 0;
+  scale: 1;
 }
 
-.quote-card:hover .quote-cube-icon {
-  transform: scale(1.06) translateY(-1px);
+@media (prefers-reduced-motion: no-preference) {
+  .quote-cube-icon {
+    transition:
+      translate 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+      scale 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .quote-card:hover .quote-cube-icon {
+    translate: 0 -1px;
+    scale: 1.06;
+  }
 }
 
 /* CTA Action Buttons */
@@ -1332,14 +1415,19 @@ body {
   font-weight: 900;
   white-space: nowrap;
   text-decoration: none;
+  translate: 0 0;
+  scale: 1;
   transition:
-    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 220ms ease,
-    background 220ms ease,
-    border-color 220ms ease;
+    background-color 220ms ease,
+    border-color 220ms ease,
+    color 220ms ease;
 }
 
 .quote-cta-btn {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   background: linear-gradient(135deg, #ffd764 0%, var(--brand-yellow) 50%, #e09900 100%);
   color: #0b0f13;
   box-shadow:
@@ -1347,12 +1435,26 @@ body {
     inset 0 1px 1px rgba(255, 255, 255, 0.7);
 }
 
-.quote-cta-btn:hover {
+.quote-cta-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
   background: linear-gradient(135deg, #ffe080 0%, #f9be15 50%, #ea9e00 100%);
-  transform: translateY(-3px) scale(1.02);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.quote-cta-btn:hover {
   box-shadow:
     0 16px 42px rgba(246, 181, 0, 0.55),
     inset 0 1px 1px #ffffff;
+}
+
+.quote-cta-btn:hover::before {
+  opacity: 1;
 }
 
 .knowledge-action-btn {
@@ -1368,7 +1470,6 @@ body {
   background: rgba(246, 181, 0, 0.22);
   border-color: rgba(246, 181, 0, 0.6);
   color: #ffffff;
-  transform: translateY(-3px) scale(1.02);
   box-shadow:
     0 14px 34px rgba(246, 181, 0, 0.25),
     inset 0 1px 1px rgba(255, 255, 255, 0.18);
@@ -1382,17 +1483,41 @@ body {
   width: 1.15rem;
   height: 1.15rem;
   flex-shrink: 0;
-  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  translate: 0 0;
 }
 
-.quote-cta-btn:hover .quote-btn-icon,
-.knowledge-action-btn:hover .quote-btn-icon {
-  transform: translateX(-4px);
-}
+@media (prefers-reduced-motion: no-preference) {
+  .quote-cta-btn,
+  .knowledge-action-btn {
+    transition:
+      translate 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      scale 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 220ms ease,
+      background-color 220ms ease,
+      border-color 220ms ease,
+      color 220ms ease;
+  }
 
-.quote-cta-btn:active,
-.knowledge-action-btn:active {
-  transform: translateY(-1px) scale(0.99);
+  .quote-cta-btn:hover,
+  .knowledge-action-btn:hover {
+    translate: 0 -3px;
+    scale: 1.02;
+  }
+
+  .quote-btn-icon {
+    transition: translate 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .quote-cta-btn:hover .quote-btn-icon,
+  .knowledge-action-btn:hover .quote-btn-icon {
+    translate: -4px 0;
+  }
+
+  .quote-cta-btn:active,
+  .knowledge-action-btn:active {
+    translate: 0 -1px;
+    scale: 0.99;
+  }
 }
 
 /* Responsive Rules for Both Sections */
@@ -1718,13 +1843,6 @@ body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero-content h1 {
-    opacity: 1;
-    transform: translateY(0);
-    clip-path: none;
-    animation: none;
-  }
-
   .hero-content .hero-lede,
   .hero-content .hero-category-intro,
   .hero-actions {
@@ -1734,20 +1852,9 @@ body {
 
 @keyframes hero-subtle-settle {
   from {
-    transform: translateY(8px);
+    translate: 0 8px;
   }
   to {
-    transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-image,
-  .category-card,
-  .category-card img,
-  .knowledge-feature-card,
-  .quote-cta-btn,
-  .knowledge-action-btn {
-    transition: none;
+    translate: 0 0;
   }
 }

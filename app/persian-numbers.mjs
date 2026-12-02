@@ -58,11 +58,14 @@ export function parsePersianNumber(value) {
     return Number.isFinite(value) ? value : null;
   }
   const str = String(value).trim();
-  if (!str || str === "-") return null;
+  if (!str || str === "-" || str === "−") return null;
 
   const normalized = toAsciiDigits(str)
+    .replace(/−/g, "-")
     .replace(/[/٫]/g, ".")
     .replace(/[,٬]/g, "");
+
+  if (!normalized || normalized === "-") return null;
 
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : null;

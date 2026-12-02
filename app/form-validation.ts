@@ -3,6 +3,66 @@ import { toAsciiDigits } from "./persian-numbers.mjs";
 
 export type FieldErrors = Record<string, string>;
 
+export type FormFieldElement =
+  | HTMLInputElement
+  | HTMLSelectElement
+  | HTMLTextAreaElement;
+
+export function isFormFieldElement(target: unknown): target is FormFieldElement {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLSelectElement ||
+    target instanceof HTMLTextAreaElement
+  );
+}
+
+/**
+ * Safely check `:user-invalid` without throwing in DOM implementations
+ * (such as jsdom) whose selector engine does not yet parse the pseudo-class.
+ */
+export function matchesUserInvalid(element: Element): boolean {
+  try {
+    return element.matches(":user-invalid");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Synchronize native constraint validation (`setCustomValidity`) with custom
+ * validation errors across all named controls in a form so `:user-invalid`
+ * matches `aria-invalid`.
+ */
+export function syncFormValidity(
+  form: HTMLFormElement,
+  errors: FieldErrors,
+  fieldFilter?: (name: string) => boolean,
+): void {
+  for (const control of Array.from(form.elements)) {
+    if (!isFormFieldElement(control) || !control.name) continue;
+    if (fieldFilter && !fieldFilter(control.name)) continue;
+    control.setCustomValidity(errors[control.name] ?? "");
+  }
+}
+
+/**
+ * Derive a clean spoken field label for live-region announcements, excluding
+ * control option text, inline error spans, and decorative aria-hidden nodes.
+ */
+export function getControlLabel(element: FormFieldElement): string {
+  const ariaLabel = element.getAttribute("aria-label")?.trim();
+  if (ariaLabel) return ariaLabel;
+
+  const label = element.labels?.[0];
+  if (!label) return "";
+
+  const copy = label.cloneNode(true) as HTMLElement;
+  copy
+    .querySelectorAll("input, select, textarea, .field-error, [aria-hidden='true']")
+    .forEach((node) => node.remove());
+  return (copy.textContent ?? "").replace(/\s+/g, " ").trim();
+}
+
 /**
  * Re-validate one field, but only once it already carries an entry: a field the
  * visitor has not submitted yet must not sprout an error while they type in it.
@@ -15,6 +75,21 @@ export function setFieldError(
   setErrors((current) =>
     field in current ? { ...current, [field]: message } : current,
   );
+}
+
+/**
+ * Set or clear a single field's error entry (e.g., on blur or discrete change).
+ */
+export function commitFieldError(
+  setErrors: Dispatch<SetStateAction<FieldErrors>>,
+  field: string,
+  message: string,
+) {
+  setErrors((current) => {
+    if (!message && !(field in current)) return current;
+    if (current[field] === message) return current;
+    return { ...current, [field]: message };
+  });
 }
 
 /**

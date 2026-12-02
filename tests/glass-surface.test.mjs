@@ -5,11 +5,6 @@ import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { setupDomEnv } from "./helpers/dom-env.mjs";
 
-const CHROME_UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36";
-const SAFARI_UA =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15";
-
 test("GlassSurface SSR renders fallback markup without an SVG filter", async () => {
   const { default: GlassSurface } = await import(
     "../app/GlassSurface.tsx?case=ssr"
@@ -23,12 +18,12 @@ test("GlassSurface SSR renders fallback markup without an SVG filter", async () 
   assert.match(html, /content/);
 });
 
-test("GlassSurface skips SVG mounting, layout reads, and observers when SVG filters are unsupported", async () => {
+test("GlassSurface skips SVG mounting, layout reads, and observers when CSS.supports rejects url() backdrop-filter", async () => {
   const dom = setupDomEnv({ url: "https://fouladbonyan.com/" });
-  Object.defineProperty(dom.window.navigator, "userAgent", {
-    value: SAFARI_UA,
-    configurable: true,
-  });
+  const realCSS = globalThis.CSS;
+  globalThis.CSS = {
+    supports: () => false,
+  };
 
   let resizeObserverCount = 0;
   let intersectionObserverCount = 0;
@@ -66,7 +61,7 @@ test("GlassSurface skips SVG mounting, layout reads, and observers when SVG filt
 
   try {
     const { default: GlassSurface } = await import(
-      "../app/GlassSurface.tsx?case=safari"
+      "../app/GlassSurface.tsx?case=unsupported"
     );
 
     await act(async () => {
@@ -88,29 +83,20 @@ test("GlassSurface skips SVG mounting, layout reads, and observers when SVG filt
     await act(async () => {
       root.unmount();
     });
+    globalThis.CSS = realCSS;
     globalThis.ResizeObserver = realResizeObserver;
     globalThis.IntersectionObserver = realIntersectionObserver;
     dom.window.close();
   }
 });
 
-test("GlassSurface mounts the SVG filter and ResizeObserver when SVG filters are supported", async () => {
+test("GlassSurface mounts accessible SVG filter for refraction panels when CSS.supports allows url() backdrop-filter", async () => {
   const dom = setupDomEnv({ url: "https://fouladbonyan.com/" });
-  Object.defineProperty(dom.window.navigator, "userAgent", {
-    value: CHROME_UA,
-    configurable: true,
-  });
-
-  // jsdom does not implement CSS backdropFilter; emulate Chromium accepting url(...).
-  Object.defineProperty(dom.window.CSSStyleDeclaration.prototype, "backdropFilter", {
-    get() {
-      return this._backdropFilter ?? "";
-    },
-    set(value) {
-      this._backdropFilter = String(value);
-    },
-    configurable: true,
-  });
+  const realCSS = globalThis.CSS;
+  globalThis.CSS = {
+    supports: (prop, value) =>
+      prop === "backdrop-filter" && value === "url(#x)",
+  };
 
   const observed = [];
   let disconnected = 0;
@@ -130,12 +116,16 @@ test("GlassSurface mounts the SVG filter and ResizeObserver when SVG filters are
 
   try {
     const { default: GlassSurface } = await import(
-      "../app/GlassSurface.tsx?case=chrome"
+      "../app/GlassSurface.tsx?case=supported"
     );
 
     await act(async () => {
       root.render(
-        createElement(GlassSurface, { className: "fg-glass" }, "refractive"),
+        createElement(
+          GlassSurface,
+          { className: "fg-glass", effect: "refraction" },
+          "refractive",
+        ),
       );
     });
 
@@ -145,6 +135,8 @@ test("GlassSurface mounts the SVG filter and ResizeObserver when SVG filters are
 
     const svg = surface.querySelector("svg.glass-surface__filter");
     assert.ok(svg, "expected SVG filter carrier to mount");
+    assert.equal(svg.getAttribute("aria-hidden"), "true");
+    assert.equal(svg.getAttribute("focusable"), "false");
 
     const filter = svg.querySelector("filter");
     assert.ok(filter?.id);
@@ -165,7 +157,78 @@ test("GlassSurface mounts the SVG filter and ResizeObserver when SVG filters are
     });
     assert.equal(disconnected, 1);
   } finally {
+    globalThis.CSS = realCSS;
     globalThis.ResizeObserver = realResizeObserver;
+    dom.window.close();
+  }
+});
+
+test("GlassSurface frosted effect, chip default, and prefers-reduced-transparency stay pure CSS without SVG filters", async () => {
+  const dom = setupDomEnv({ url: "https://fouladbonyan.com/" });
+  const realCSS = globalThis.CSS;
+  globalThis.CSS = {
+    supports: () => true,
+  };
+
+  let reducedTransparency = false;
+  dom.window.matchMedia = (query) => ({
+    media: query,
+    matches:
+      query === "(prefers-reduced-transparency: reduce)" && reducedTransparency,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  });
+
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const root = createRoot(host);
+
+  try {
+    const { default: GlassSurface } = await import(
+      "../app/GlassSurface.tsx?case=frosted"
+    );
+
+    await act(async () => {
+      root.render(
+        createElement(
+          "div",
+          null,
+          createElement(GlassSurface, { className: "fg-pill", variant: "chip" }, "pill"),
+          createElement(
+            GlassSurface,
+            { className: "fg-glass", effect: "frosted" },
+            "nav",
+          ),
+        ),
+      );
+    });
+
+    assert.equal(host.querySelectorAll("svg").length, 0);
+    assert.equal(host.querySelectorAll(".glass-surface--fallback").length, 2);
+
+    reducedTransparency = true;
+    await act(async () => {
+      root.render(
+        createElement(
+          GlassSurface,
+          { className: "fg-glass", effect: "refraction" },
+          "opaque",
+        ),
+      );
+    });
+
+    const surface = host.querySelector(".glass-surface");
+    assert.ok(surface?.classList.contains("glass-surface--fallback"));
+    assert.equal(surface?.querySelector("svg"), null);
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    globalThis.CSS = realCSS;
     dom.window.close();
   }
 });
