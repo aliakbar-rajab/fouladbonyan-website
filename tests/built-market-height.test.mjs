@@ -113,8 +113,6 @@ test("homepage places market rates under the hero, keeps recovery from shifting 
           recover ? { json: fixture } : { status: 503, json: { error: "unavailable" } },
         ));
         await page.goto(base);
-        const skip = page.locator(".fb-preloader__skip");
-        if (await skip.isVisible()) await skip.click();
         await page.locator(".market-status-actions").waitFor();
         await page.evaluate(() => document.fonts.ready);
         const measure = () => page.evaluate(() => {

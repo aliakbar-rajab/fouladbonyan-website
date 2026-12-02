@@ -506,18 +506,19 @@ export function buildSitemapXml({ siteUrl, rootLastmod, pages }) {
 }
 
 export function buildRedirectHtml({ toUrl, targetLabel }) {
+  const safeUrl = escapeHtmlAttribute(toUrl);
+  const safeLabel = escapeHtmlText(targetLabel);
   return `<!doctype html>
 <html lang="fa" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="refresh" content="0; url=${toUrl}" />
-    <link rel="canonical" href="${toUrl}" />
+    <meta http-equiv="refresh" content="0; url=${safeUrl}" />
+    <link rel="canonical" href="${safeUrl}" />
     <meta name="robots" content="noindex, follow" />
-    <title>انتقال به قیمت ${targetLabel} | بنیان فولاد داریا</title>
-    <script>location.replace("${toUrl}");</script>
+    <title>انتقال به قیمت ${safeLabel} | بنیان فولاد داریا</title>
   </head>
   <body>
-    <p>در حال انتقال به <a href="${toUrl}">قیمت ${targetLabel}</a>...</p>
+    <p>در حال انتقال به <a href="${safeUrl}">قیمت ${safeLabel}</a>...</p>
   </body>
 </html>\n`;
 }

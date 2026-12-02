@@ -1,9 +1,3 @@
-/*
- * Matches the declaration in public/preloader/fb-preloader.css exactly -- same
- * family, src and descriptors -- so the two resolve to one face and one
- * download. Declared here as well because the app's stylesheet must not depend
- * on the preloader's, and index.html already preloads this file.
- */
 @font-face {
   font-family: "B Titr";
   src:

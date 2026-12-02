@@ -10,6 +10,8 @@ test("production output contains required GitHub Pages files", async () => {
     [
       "index.html",
       "404.html",
+      "404.css",
+      "_headers",
       "_redirects",
       "robots.txt",
       "sitemap.xml",
@@ -17,9 +19,6 @@ test("production output contains required GitHub Pages files", async () => {
       "fonts/b-titr-bold.woff",
       "fonts/b-titr-bold.woff2",
       "brand/bonyan-foulad-daria-logo.webp",
-      "preloader/fb-preloader.js",
-      "preloader/assets/tr2.mp4",
-      "preloader/assets/tr2-poster.jpg",
       "categories/hero-rebar-1680.jpg",
       "categories/hero-beam-1680.jpg",
       "categories/hero-sheet-1680.jpg",
@@ -100,7 +99,7 @@ test("built HTML uses root-safe assets and production metadata", async () => {
   assert.match(html, /https:\/\/fouladbonyan\.com\//);
   assert.match(html, /<title>قیمت روز آهن و فولاد \| بنیان فولاد داریا<\/title>/);
   assert.match(html, /\/assets\/[^"]+\.js/);
-  assert.match(html, /\/preloader\/fb-preloader\.js/);
+  assert.doesNotMatch(html, /fb-preloader|preloader\/assets/);
   assert.doesNotMatch(html, /localhost|pages-dist|_next/);
 
   // Homepage emits unified @graph containing Organization + WebSite, corroborated by visible footer address.

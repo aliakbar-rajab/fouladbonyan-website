@@ -7,6 +7,7 @@ import React from "react";
 import {
   buildBreadcrumbJsonLd,
   buildHeroPreloadTag,
+  buildRedirectHtml,
   buildSitemapXml,
   renderStaticDocument,
   replaceSocialMeta,
@@ -448,6 +449,17 @@ test("compileStaticSite builds virtual files, sitemap, and redirects in-process"
   assert.match(compiled.files.get("index.html"), /<link rel="canonical" href="https:\/\/example\.test\/" \/>/);
   assert.match(compiled.sitemapXml, /<loc>https:\/\/example\.test\/rebar\/<\/loc>/);
   assert.match(compiled.redirectsText, /^\/angle\/angle\/ \/angle\/ 301$/m);
+});
+
+test("buildRedirectHtml escapes URL/label and emits no inline script", () => {
+  const html = buildRedirectHtml({
+    toUrl: 'https://fouladbonyan.com/rebar/" onclick="x',
+    targetLabel: "میلگرد <script>alert(1)</script>",
+  });
+  assert.doesNotMatch(html, /<script\b/i);
+  assert.doesNotMatch(html, /onclick="x/);
+  assert.match(html, /&quot; onclick=&quot;x/);
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
 });
 
 /*

@@ -171,8 +171,6 @@ test(
       ]) {
         await t.test(route, async () => {
           await page.goto(`${server.base}${route}`, { waitUntil: "load" });
-          const skip = page.locator(".fb-preloader__skip");
-          if (await skip.isVisible()) await skip.click();
           await page.locator("#main-content, .inner-page").first().waitFor();
           await page.evaluate(() => document.fonts.ready);
 
@@ -210,8 +208,6 @@ test(
     try {
       const page = await browser.newPage({ viewport: PHONE });
       await page.goto(server.base, { waitUntil: "load" });
-      const skip = page.locator(".fb-preloader__skip");
-      if (await skip.isVisible()) await skip.click();
       await page.locator(".footer-link-list--contacts").waitFor();
       await page.evaluate(() => document.fonts.ready);
 

@@ -202,17 +202,6 @@ export function LightPillar() {
     const container = containerRef.current;
     if (!container || typeof window === "undefined") return undefined;
 
-    const signalReadyLightweight = () => {
-      const rect = container.getBoundingClientRect();
-      const vHeight = window.innerHeight || 800;
-      if (rect.top < vHeight + 300 && rect.bottom > -300) {
-        (
-          window as unknown as { __fbHeaderPillarReady?: boolean }
-        ).__fbHeaderPillarReady = true;
-        window.dispatchEvent(new CustomEvent("fb:header-pillar-ready"));
-      }
-    };
-
     const isMobileOrCoarse =
       typeof window.matchMedia === "function" &&
       (window.matchMedia("(pointer: coarse)").matches ||
@@ -220,7 +209,6 @@ export function LightPillar() {
 
     if (isMobileOrCoarse) {
       // Mobile/coarse-pointer devices use the CSS gradient fallback without WebGL2 shader overhead.
-      signalReadyLightweight();
       return undefined;
     }
 
@@ -268,27 +256,12 @@ export function LightPillar() {
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
 
-    let hasRenderedFirstFrame = false;
-
-    const signalPillarReady = () => {
-      if (hasRenderedFirstFrame) return;
-      hasRenderedFirstFrame = true;
-      (
-        window as unknown as { __fbHeaderPillarReady?: boolean }
-      ).__fbHeaderPillarReady = true;
-      window.dispatchEvent(new CustomEvent("fb:header-pillar-ready"));
-    };
-
     const render = (time: number) => {
       if (!gl || !program || !uCanvasOffset || !uWindowResolution || !uTime) return;
       gl.uniform2f(uCanvasOffset, offsetLeft, offsetBottom);
       gl.uniform2f(uWindowResolution, viewportWidth, viewportHeight);
       gl.uniform1f(uTime, time);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-      if (isNearViewport && !hasRenderedFirstFrame) {
-        signalPillarReady();
-      }
     };
 
     let lastTime = performance.now();
@@ -332,7 +305,6 @@ export function LightPillar() {
         typeof window === "undefined" ||
         typeof window.WebGL2RenderingContext === "undefined"
       ) {
-        if (isNearViewport) signalPillarReady();
         return;
       }
 
@@ -350,13 +322,11 @@ export function LightPillar() {
         gl = null;
       }
       if (!gl) {
-        if (isNearViewport) signalPillarReady();
         return;
       }
 
       program = createProgram(gl, fragmentShader(tier));
       if (!program) {
-        if (isNearViewport) signalPillarReady();
         return;
       }
 
