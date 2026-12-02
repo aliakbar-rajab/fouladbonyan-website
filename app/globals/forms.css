@@ -280,7 +280,8 @@
 .quote-sheet input:not([type="checkbox"]):focus-visible,
 .quote-sheet select:focus-visible,
 .quote-sheet textarea:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   border-color: #b58400;
   box-shadow: 0 0 0 3px var(--qs-focus);
 }
@@ -297,6 +298,8 @@
 }
 
 .quote-qty-control:has(:focus-visible) {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   box-shadow: 0 0 0 3px var(--qs-focus);
 }
 
@@ -473,8 +476,22 @@
   flex: none;
   width: 0.45rem;
   height: 0.45rem;
+  border: 1px solid transparent;
   border-radius: 50%;
   background: var(--brand-yellow);
+}
+
+@media (forced-colors: active) {
+  .quote-sheet input:not([type="checkbox"]):focus-visible,
+  .quote-sheet select:focus-visible,
+  .quote-sheet textarea:focus-visible,
+  .quote-qty-control:has(:focus-visible) {
+    outline-color: Highlight;
+  }
+
+  .quote-line-hint::before {
+    border-color: CanvasText;
+  }
 }
 
 /* Medium: product and spec side by side, quantity beside the estimate. */

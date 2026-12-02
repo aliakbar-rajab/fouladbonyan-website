@@ -299,6 +299,7 @@
   height: 1.15rem;
   position: relative;
   display: block;
+  border: 1px solid transparent;
   border-radius: 999px;
   background: #d8d9de;
 }
@@ -307,8 +308,10 @@
   width: 0.82rem;
   height: 0.82rem;
   position: absolute;
-  top: 0.165rem;
+  top: 50%;
+  margin-top: -0.41rem;
   inset-inline-start: 0.17rem;
+  border: 1px solid transparent;
   border-radius: 50%;
   background: #777983;
   translate: 0 0;
@@ -334,6 +337,28 @@
 
 .tax-switch[aria-checked="true"] .tax-switch-track i:dir(ltr) {
   translate: 0.99rem 0;
+}
+
+@media (forced-colors: active) {
+  .tax-switch-track {
+    border-color: ButtonText;
+  }
+
+  .tax-switch-track i {
+    border: 0.41rem solid ButtonText;
+  }
+
+  .tax-switch[aria-checked="true"] .tax-switch-track {
+    border-color: Highlight;
+  }
+
+  .tax-switch[aria-checked="true"] .tax-switch-track i {
+    border-color: Highlight;
+  }
+
+  .mill-quick-bar button[aria-pressed="true"] {
+    border-color: Highlight;
+  }
 }
 
 .rebar-price-table {
@@ -725,6 +750,11 @@
   border-radius: 8px;
   background: #fff4d4;
   color: #8b6500;
+}
+
+.calculator-card > button > span:first-child svg {
+  width: 1.2rem;
+  height: 1.2rem;
 }
 
 .calculator-card > button > span:nth-child(2) {
@@ -1290,6 +1320,12 @@
   transition: background 0.15s ease, color 0.15s ease;
 }
 
+.overview-guide-link svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
 .overview-guide-link:hover {
   background: #e8eaed;
   color: #0b57d0;
@@ -1324,6 +1360,13 @@
   margin-bottom: 0.75rem;
   padding-bottom: 0.5rem;
   border-bottom: 1px solid #e8e9ec;
+}
+
+.sidebar-guide-card-header svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  color: #8b6500;
 }
 
 .sidebar-guide-card-links {

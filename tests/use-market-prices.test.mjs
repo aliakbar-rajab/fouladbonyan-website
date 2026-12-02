@@ -140,3 +140,90 @@ test("useMarketPrices keeps last-good data marked stale when a retry receives ma
   await settle();
   assert.equal(screen.getByTestId("state").textContent, "ready:fresh:4");
 });
+
+test("useMarketPrices sends low-priority fetch with AbortSignal and aborts in-flight request on unmount", async (t) => {
+  const capturedInits = [];
+  t.mock.method(globalThis, "fetch", (_url, init) => {
+    capturedInits.push(init);
+    return new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => {
+        reject(init.signal.reason ?? new DOMException("Aborted", "AbortError"));
+      });
+    });
+  });
+
+  const view = render(React.createElement(Probe));
+  await settle();
+
+  assert.equal(capturedInits.length, 1);
+  assert.equal(capturedInits[0]?.priority, "low");
+  assert.ok(capturedInits[0]?.signal instanceof AbortSignal);
+  assert.equal(capturedInits[0].signal.aborted, false);
+
+  view.unmount();
+  assert.equal(capturedInits[0].signal.aborted, true);
+});
+
+test("useMarketPrices pauses polling while hidden and refreshes on visibilitychange when due", async (t) => {
+  let visibilityState = "visible";
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    get: () => visibilityState,
+  });
+  t.after(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "visible",
+    });
+  });
+
+  let intervalCallback = null;
+  t.mock.method(window, "setInterval", (callback) => {
+    intervalCallback = callback;
+    return 42;
+  });
+  t.mock.method(window, "clearInterval", () => {});
+
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+
+  let fetchCount = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    fetchCount += 1;
+    const timestamp = new Date(now).toISOString();
+    const payload = validMarketPayload();
+    payload.fetchedAt = timestamp;
+    payload.items = payload.items.map((item) => ({ ...item, updatedAt: timestamp }));
+    return Response.json(payload);
+  });
+
+  render(React.createElement(Probe));
+  await settle();
+  assert.equal(fetchCount, 1);
+  assert.equal(typeof intervalCallback, "function");
+
+  // Interval ticks while tab is hidden must not fire network requests.
+  visibilityState = "hidden";
+  now += 5 * 60 * 1000;
+  intervalCallback();
+  await settle();
+  assert.equal(fetchCount, 1);
+
+  // Returning to the tab after the refresh window triggers a refresh.
+  visibilityState = "visible";
+  await act(async () => {
+    document.dispatchEvent(new window.Event("visibilitychange"));
+  });
+  await settle();
+  assert.equal(fetchCount, 2);
+
+  // Returning briefly before the refresh window while data is fresh skips redundant fetches.
+  visibilityState = "hidden";
+  now += 15 * 1000;
+  visibilityState = "visible";
+  await act(async () => {
+    document.dispatchEvent(new window.Event("visibilitychange"));
+  });
+  await settle();
+  assert.equal(fetchCount, 2);
+});

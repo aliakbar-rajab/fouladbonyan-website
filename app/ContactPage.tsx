@@ -1,6 +1,13 @@
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { Breadcrumb } from "./Breadcrumb";
-import { WhatsAppIcon } from "./icons";
+import {
+  ClockFastIcon,
+  MailIcon,
+  MapPinIcon,
+  PhoneIcon,
+  UserIcon,
+  WhatsAppIcon,
+} from "./icons";
 import { localizeCatalogValue } from "./catalog-presentation";
 import {
   buildGoogleMapsUrl,
@@ -11,6 +18,7 @@ import { pageBreadcrumb, pageHead } from "./site-page";
 import { siteRoutePath } from "./site-route";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
+import { MobileActionsBar } from "./site-ui";
 import { MegaMenu } from "./MegaMenu";
 
 const googleMapsUrl = buildGoogleMapsUrl(siteConfig.officeCoordinates);
@@ -34,6 +42,8 @@ const mapDestinations = [
 ];
 
 export default function ContactPage() {
+  const mapGlowId = useId();
+
   useEffect(() => {
     document.title = pageHead(route).title;
   }, []);
@@ -69,7 +79,7 @@ export default function ContactPage() {
             <div className="contact-info-panel">
               <div className="contact-info-row">
                 <span className="contact-info-icon" aria-hidden="true">
-                  ☎
+                  <PhoneIcon />
                 </span>
                 <div>
                   <h2>شماره‌های تماس</h2>
@@ -87,7 +97,7 @@ export default function ContactPage() {
 
               <div className="contact-info-row">
                 <span className="contact-info-icon" aria-hidden="true">
-                  ✉
+                  <MailIcon />
                 </span>
                 <div>
                   <h2>ایمیل رسمی</h2>
@@ -125,7 +135,7 @@ export default function ContactPage() {
 
               <div className="contact-info-row">
                 <span className="contact-info-icon" aria-hidden="true">
-                  ◷
+                  <ClockFastIcon />
                 </span>
                 <div>
                   <h2>ساعات کاری</h2>
@@ -141,7 +151,7 @@ export default function ContactPage() {
 
               <div className="contact-info-row">
                 <span className="contact-info-icon" aria-hidden="true">
-                  👤
+                  <UserIcon />
                 </span>
                 <div>
                   <h2>تماس با مدیریت</h2>
@@ -160,7 +170,7 @@ export default function ContactPage() {
 
               <div className="contact-info-row">
                 <span className="contact-info-icon" aria-hidden="true">
-                  📍
+                  <MapPinIcon />
                 </span>
                 <div>
                   <h2>نشانی دفتر</h2>
@@ -184,15 +194,16 @@ export default function ContactPage() {
                 <svg
                   viewBox="0 0 640 320"
                   aria-hidden="true"
+                  focusable="false"
                   className="map-visual-art"
                 >
                   <defs>
-                    <radialGradient id="mapGlow" cx="50%" cy="42%" r="75%">
+                    <radialGradient id={mapGlowId} cx="50%" cy="42%" r="75%">
                       <stop offset="0%" stopColor="#3a3b40" />
                       <stop offset="100%" stopColor="#232327" />
                     </radialGradient>
                   </defs>
-                  <rect width="640" height="320" fill="url(#mapGlow)" />
+                  <rect width="640" height="320" fill={`url(#${mapGlowId})`} />
                   <g stroke="#4a4a50" strokeWidth="2" fill="none" opacity="0.7">
                     <path d="M0 60 H640" />
                     <path d="M0 140 H640" />
@@ -244,23 +255,11 @@ export default function ContactPage() {
 
       <SiteFooter topHref="/" />
 
-      <div className="mobile-actions" role="group" aria-label="اقدام‌های سریع">
-        <a href={siteConfig.contact.phones[0].href}>
-          <span aria-hidden="true">☎</span>
-          تماس
-        </a>
-        <a
-          href={siteConfig.contact.whatsappCommunityUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <WhatsAppIcon className="mobile-action-icon" />
-          واتساپ
-        </a>
-        <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer">
-          مسیریابی
-        </a>
-      </div>
+      <MobileActionsBar
+        actionHref={googleMapsUrl}
+        actionLabel="مسیریابی"
+        actionExternal
+      />
     </div>
   );
 }

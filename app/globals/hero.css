@@ -159,6 +159,7 @@
   content: "";
   position: absolute;
   top: 50%;
+  border: 1px solid transparent;
   border-radius: 999px;
   translate: 0 -50%;
   scale: 1 1;
@@ -167,6 +168,17 @@
 
 .carousel-dots button.is-active::after {
   scale: 1 1.15;
+}
+
+@media (forced-colors: active) {
+  .carousel-dots button::after {
+    border-color: ButtonText;
+  }
+
+  .carousel-dots button.is-active::after {
+    border-width: 2px;
+    border-color: Highlight;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

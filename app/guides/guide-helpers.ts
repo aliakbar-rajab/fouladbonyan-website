@@ -1,14 +1,15 @@
-import { formatPersianNumber as fa, toPersianDigits } from "../persian-numbers.mjs";
+import {
+  formatPersianFixed,
+  formatPersianNumber as fa,
+  toPersianDigits,
+} from "../persian-numbers.mjs";
 import type { CatalogProfile, GuideReference } from "../steel-reference";
 
 export { fa };
 
 /** Fixed precision, so a numeric column stays aligned down its whole length. */
 export const faFixed = (value: number, digits: number) =>
-  value.toLocaleString("fa-IR", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
+  formatPersianFixed(value, digits);
 
 export const list = (values: string[]) => toPersianDigits(values.join("، "));
 

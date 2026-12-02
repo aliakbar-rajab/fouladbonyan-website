@@ -89,6 +89,7 @@ async function processCategoryImage(file) {
 const brandDir = resolve(import.meta.dirname, "..", "public", "brand");
 const BRAND_MARK_SOURCE = "bonyan-foulad-daria-mark.webp";
 const BRAND_MARK_WIDTHS = [120, 330];
+const BRAND_PRINT_SOURCE = "bonyan-foulad-daria-mark-print.webp";
 
 async function processBrandMark() {
   console.log(`Processing brand mark: ${BRAND_MARK_SOURCE}`);
@@ -96,9 +97,17 @@ async function processBrandMark() {
   for (const width of BRAND_MARK_WIDTHS) {
     await sharp(source)
       .resize(width, null, { withoutEnlargement: true, kernel: "lanczos3" })
+      .avif({ quality: 75, effort: 6 })
+      .toFile(resolve(brandDir, `bonyan-foulad-daria-mark-${width}.avif`));
+    await sharp(source)
+      .resize(width, null, { withoutEnlargement: true, kernel: "lanczos3" })
       .webp({ quality: 90, alphaQuality: 100, effort: 6, smartSubsample: true })
       .toFile(resolve(brandDir, `bonyan-foulad-daria-mark-${width}.webp`));
   }
+  console.log(`Processing brand print mark: ${BRAND_PRINT_SOURCE}`);
+  await sharp(resolve(brandDir, BRAND_PRINT_SOURCE))
+    .avif({ quality: 75, effort: 6 })
+    .toFile(resolve(brandDir, "bonyan-foulad-daria-mark-print.avif"));
 }
 
 async function main() {

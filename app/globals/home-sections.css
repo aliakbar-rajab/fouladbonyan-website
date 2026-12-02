@@ -77,9 +77,21 @@
   flex: 1;
   padding-inline: 1.15rem;
   border: 0;
-  outline: 0;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
   background: transparent;
   font: inherit;
+}
+
+@media (forced-colors: active) {
+  .site-search:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .site-search input:focus-visible {
+    outline-color: Highlight;
+  }
 }
 
 .site-search button {

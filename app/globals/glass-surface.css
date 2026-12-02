@@ -113,6 +113,16 @@
   }
 }
 
+@media (prefers-contrast: more) {
+  .glass-surface--svg,
+  .glass-surface--fallback {
+    background: #101418;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: rgb(255 255 255 / 45%);
+  }
+}
+
 @media (forced-colors: active) {
   .glass-surface--svg,
   .glass-surface--fallback {

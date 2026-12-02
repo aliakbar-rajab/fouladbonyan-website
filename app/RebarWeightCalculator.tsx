@@ -9,6 +9,7 @@ import {
   syncFormValidity,
 } from "./form-validation";
 import { formatPersianNumber, parsePersianNumber } from "./persian-numbers.mjs";
+import { ScaleIcon } from "./icons";
 import { ErrorMessage, FormErrorAnnouncer } from "./request-form-shared";
 import { useFormErrorAnnouncer } from "./use-form-error-announcer";
 
@@ -143,10 +144,12 @@ export function RebarWeightCalculator({
       <button
         type="button"
         aria-expanded={open}
-        aria-controls="rebar-weight-calculator"
+        aria-controls={open ? "rebar-weight-calculator" : undefined}
         onClick={() => setOpen((current) => !current)}
       >
-        <span aria-hidden="true">⚖</span>
+        <span>
+          <ScaleIcon />
+        </span>
         <span>
           <strong>محاسبه وزن میلگرد</strong>
           <small>بر اساس فرمول وزن استاندارد</small>

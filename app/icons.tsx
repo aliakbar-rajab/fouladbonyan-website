@@ -5,8 +5,8 @@ export function WhatsAppIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="currentColor"
     >
       <path d="M12.01 2C6.75 2 2.49 6.26 2.49 11.52c0 1.77.48 3.44 1.4 4.9L2 22l5.71-1.86a9.46 9.46 0 0 0 4.3 1.04h.01c5.26 0 9.52-4.26 9.52-9.52C21.54 6.4 17.28 2 12.01 2Zm0 17.35h-.01a7.8 7.8 0 0 1-3.98-1.09l-.29-.17-2.84.93.93-2.77-.19-.29a7.83 7.83 0 0 1-1.2-4.14c0-4.33 3.53-7.86 7.87-7.86 2.1 0 4.07.82 5.56 2.31a7.8 7.8 0 0 1 2.3 5.56c0 4.34-3.53 7.87-7.87 7.87h-.01" />
@@ -20,8 +20,8 @@ export function GoldIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.6"
@@ -39,8 +39,8 @@ export function UsdIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.6"
@@ -59,8 +59,8 @@ export function TetherIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.6"
@@ -79,8 +79,8 @@ export function EurIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.6"
@@ -105,8 +105,8 @@ export function PhoneIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.6"
@@ -118,13 +118,130 @@ export function PhoneIcon({ className }: IconProps) {
   );
 }
 
+export function MailIcon({ className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3.5 7 8.5 5.8L20.5 7" />
+    </svg>
+  );
+}
+
+export function MapPinIcon({ className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 21s-6-5.4-6-10.5a6 6 0 1 1 12 0C18 15.6 12 21 12 21Z" />
+      <circle cx="12" cy="10.5" r="2.2" />
+    </svg>
+  );
+}
+
+export function UserIcon({ className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="8" r="3.8" />
+      <path d="M5 20a7 7 0 0 1 14 0" />
+    </svg>
+  );
+}
+
+export function BookOpenIcon({ className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H12v17H5.5A2.5 2.5 0 0 0 3 22V5.5Z" />
+      <path d="M21 5.5A2.5 2.5 0 0 0 18.5 3H12v17h6.5A2.5 2.5 0 0 1 21 22V5.5Z" />
+    </svg>
+  );
+}
+
+export function ScaleIcon({ className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 3v18" />
+      <path d="M8 21h8" />
+      <path d="M5 7h14" />
+      <path d="m5 7-2.5 5.5a2.8 2.8 0 0 0 5 0L5 7Z" />
+      <path d="m19 7-2.5 5.5a2.8 2.8 0 0 0 5 0L19 7Z" />
+    </svg>
+  );
+}
+
+export function ArrowUpIcon({ className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 19V5" />
+      <path d="m6 11 6-6 6 6" />
+    </svg>
+  );
+}
+
 export function MenuIcon({ className }: IconProps) {
   return (
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.6"
@@ -143,8 +260,8 @@ export function CloseIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.6"
@@ -162,8 +279,8 @@ export function ChevronDownIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.6"
@@ -180,8 +297,8 @@ export function ArrowIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.6"
@@ -194,13 +311,38 @@ export function ArrowIcon({ className }: IconProps) {
   );
 }
 
+export function HexBadgeSvg({
+  className = "quote-hex-svg",
+}: {
+  className?: string;
+}) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 100 115"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <polygon
+        points="50,2 96,28 96,87 50,113 4,87 4,28"
+        className="quote-hex-bg"
+      />
+      <polygon
+        points="50,2 96,28 96,87 50,113 4,87 4,28"
+        className="quote-hex-border"
+      />
+    </svg>
+  );
+}
+
 export function IsometricCubeIcon({ className }: IconProps) {
   return (
     <svg
       viewBox="0 0 48 48"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeLinecap="round"
@@ -233,8 +375,8 @@ export function TargetPrecisionIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
@@ -257,8 +399,8 @@ export function ClockFastIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
@@ -276,8 +418,8 @@ export function ShieldSecurityIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
@@ -295,8 +437,8 @@ export function ChevronLeftBoldIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="2.5"
@@ -313,8 +455,8 @@ export function RebarChartIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
@@ -336,8 +478,8 @@ export function BeamIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
@@ -358,8 +500,8 @@ export function QuoteSpecsIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 24 24"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
@@ -379,8 +521,8 @@ export function TechnicalGuideIcon({ className }: IconProps) {
     <svg
       viewBox="0 0 48 48"
       className={className}
-      role="img"
       aria-hidden="true"
+      focusable="false"
       fill="none"
       stroke="currentColor"
       strokeLinecap="round"

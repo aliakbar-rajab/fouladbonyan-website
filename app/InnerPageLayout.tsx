@@ -1,12 +1,11 @@
 import { useEffect, type ReactNode } from "react";
-import { siteConfig } from "./site-config";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
 import { MegaMenu } from "./MegaMenu";
-import { WhatsAppIcon } from "./icons";
 import { Breadcrumb } from "./Breadcrumb";
+import { MobileActionsBar } from "./site-ui";
 import { pageBreadcrumb, pageHead } from "./site-page";
-import { QUOTE_FORM_HREF, siteRoutePath, type SiteRoute } from "./site-route";
+import { siteRoutePath, type SiteRoute } from "./site-route";
 
 /**
  * The shared chrome for every non-catalog page: header, hero, content shell and
@@ -88,23 +87,7 @@ export function InnerPageLayout({
         </div>
       </main>
       <SiteFooter />
-      {mobileActions ? (
-        <div className="mobile-actions" role="group" aria-label="اقدام‌های سریع">
-          <a href={siteConfig.contact.phones[0].href}>
-            <span aria-hidden="true">☎</span>
-            تماس
-          </a>
-          <a
-            href={siteConfig.contact.whatsappCommunityUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <WhatsAppIcon className="mobile-action-icon" />
-            واتساپ
-          </a>
-          <a href={QUOTE_FORM_HREF}>درخواست پیش‌فاکتور</a>
-        </div>
-      ) : null}
+      {mobileActions ? <MobileActionsBar /> : null}
     </div>
   );
 }

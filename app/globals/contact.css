@@ -102,7 +102,13 @@
   height: 2.75rem;
   border-radius: 50%;
   background: var(--brand-yellow);
+  color: var(--ink);
   font-size: 1.15rem;
+}
+
+.contact-info-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 /*
@@ -293,6 +299,15 @@
   .contact-phone-list li:has(strong) {
     grid-template-columns: minmax(0, auto) minmax(0, 1fr);
     gap: 0.5rem;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .contact-info-panel {
+    background: #101215;
+    border-color: rgb(255 255 255 / 45%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 

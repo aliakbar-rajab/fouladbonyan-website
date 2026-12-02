@@ -14,6 +14,7 @@ import {
   type ProductGroupId,
 } from "./category-meta";
 import { loadGroupCatalog, type GroupCatalog } from "./catalog-reader";
+import { BookOpenIcon } from "./icons";
 import { CatalogLoadMessage } from "./site-ui";
 import { useCatalogData } from "./use-catalog-data";
 
@@ -165,7 +166,12 @@ function CategoryOverviewContent({
         </p>
       </div>
 
-      <div className="overview-table-wrapper">
+      <div
+        className="overview-table-wrapper"
+        tabIndex={0}
+        role="region"
+        aria-label={`جدول خلاصه قیمت انواع ${catalog.label}`}
+      >
         <table
           className="overview-table"
           aria-label={`جدول خلاصه قیمت انواع ${catalog.label}`}
@@ -210,7 +216,7 @@ function CategoryOverviewContent({
           <div className="overview-guide-items">
             {categoryGuideLinks[groupId]?.map((guide) => (
               <a key={guide.href} href={guide.href} className="overview-guide-link">
-                <span aria-hidden="true">📖</span>
+                <BookOpenIcon />
                 <span>{guide.label}</span>
               </a>
             ))}

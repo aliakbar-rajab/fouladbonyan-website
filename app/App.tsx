@@ -1,4 +1,3 @@
-import { QUOTE_FORM_HREF } from "./site-route";
 import {
   FormEvent,
   useEffect,
@@ -9,16 +8,14 @@ import { CategoryOverview } from "./CategoryOverview";
 import { SteelPriceOverview } from "./SteelPriceOverview";
 import { productGroups, type ProductGroupId, subcategoryHref } from "./category-meta";
 import { siteConfig } from "./site-config";
-import { ContactLink } from "./ContactLink";
 import { SiteFooter } from "./SiteFooter";
-import { SectionTitle } from "./site-ui";
+import { MobileActionsBar, SectionTitle } from "./site-ui";
 import { CategoryGrid } from "./CategoryGrid";
 import { HeroCarousel } from "./HeroCarousel";
 import { MarketPrices } from "./MarketPrices";
 import { MegaMenu } from "./MegaMenu";
 import { SiteHeader } from "./SiteHeader";
 import { useMediaQuery } from "./use-media-query";
-import { PhoneIcon, WhatsAppIcon } from "./icons";
 import { KnowledgeSection } from "./KnowledgeSection";
 import { QuoteCtaSection } from "./QuoteCtaSection";
 import {
@@ -224,21 +221,7 @@ export default function App({
 
       <SiteFooter />
 
-      <div className="mobile-actions" role="group" aria-label="اقدام‌های سریع">
-        <ContactLink>
-          <PhoneIcon className="mobile-action-icon" />
-          تماس
-        </ContactLink>
-        <a
-          href={siteConfig.contact.whatsappCommunityUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <WhatsAppIcon className="mobile-action-icon" />
-          واتساپ
-        </a>
-        <a href={QUOTE_FORM_HREF}>درخواست پیش‌فاکتور</a>
-      </div>
+      <MobileActionsBar useContactLink />
     </div>
   );
 }

@@ -10,7 +10,7 @@ import {
   type GroupCatalog,
 } from "./catalog-reader";
 import type { CatalogViewRequest } from "./catalog-types";
-import { toAsciiDigits } from "./persian-numbers.mjs";
+import { formatPersianNumber, toAsciiDigits } from "./persian-numbers.mjs";
 import { isProductGroupId } from "./site-route";
 
 // ---------------------------------------------------------------------------
@@ -25,6 +25,7 @@ export type SearchableProductRow = {
   factory?: string;
   size?: string;
   searchText?: string;
+  normalizedSearchText?: string;
 };
 
 export type SearchableProductGroup<
@@ -61,8 +62,11 @@ export function filterProductGroups<TGroup extends SearchableProductGroup>(
     .map((group) => ({
       ...group,
       rows: group.rows.filter((row) =>
-        normalizeSearchText(
-          `${group.label} ${row.product} ${row.origin} ${row.unit} ${row.searchText ?? ""}`,
+        (
+          row.normalizedSearchText ??
+          normalizeSearchText(
+            `${group.label} ${row.product} ${row.origin} ${row.unit} ${row.searchText ?? ""}`,
+          )
         ).includes(needle),
       ),
     }))
@@ -81,11 +85,74 @@ export type CatalogSearchRow = {
   factory: string;
   size: string;
   searchText: string;
+  normalizedSearchText: string;
 };
 
 export type CatalogSearchGroup = ProductGroup & {
   rows: CatalogSearchRow[];
 };
+
+const LONG_TASK_BUDGET_MS = 50;
+
+type GroupCatalogCategory = GroupCatalog["categories"][number];
+type GroupCatalogFactory = GroupCatalogCategory["factories"][number];
+type GroupCatalogRow = GroupCatalogFactory["rows"][number];
+
+function buildCatalogSearchRow(
+  groupLabel: string,
+  category: GroupCatalogCategory,
+  factory: GroupCatalogFactory,
+  row: GroupCatalogRow,
+): CatalogSearchRow {
+  const product = row.title;
+  const origin = row.factory || factory.name || row.delivery || "—";
+  const unit = row.unit || "—";
+  const searchText = [
+    category.label,
+    category.sourceTitle,
+    row.title,
+    row.size,
+    row.specification,
+    row.standard,
+    row.grade,
+    row.branchLength,
+    row.form,
+    row.delivery,
+    row.unit,
+    row.factory,
+    factory.name,
+    ...(row.specifications ?? []).flatMap((item) => [
+      item.label,
+      item.value,
+    ]),
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return {
+    product,
+    origin,
+    unit,
+    categoryId: category.id,
+    factory: factory.name,
+    size: row.size,
+    searchText,
+    normalizedSearchText: normalizeSearchText(
+      `${groupLabel} ${product} ${origin} ${unit} ${searchText}`,
+    ),
+  };
+}
+
+async function yieldToMain(): Promise<void> {
+  const globalScheduler = (
+    globalThis as { scheduler?: { yield?: () => Promise<void> } }
+  ).scheduler;
+  if (globalScheduler && typeof globalScheduler.yield === "function") {
+    await globalScheduler.yield();
+    return;
+  }
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
 
 /**
  * Project and index searchable rows from live group catalogs.
@@ -102,44 +169,51 @@ export function buildCatalogSearchGroups(
     ...group,
     rows: (categoriesByGroup.get(group.id) ?? []).flatMap((category) =>
       category.factories.flatMap((factory) =>
-        factory.rows.map((row) => ({
-          product: row.title,
-          origin: row.factory || factory.name || row.delivery || "—",
-          unit: row.unit || "—",
-          categoryId: category.id,
-          factory: factory.name,
-          size: row.size,
-          searchText: [
-            category.label,
-            category.sourceTitle,
-            row.title,
-            row.size,
-            row.specification,
-            row.standard,
-            row.grade,
-            row.branchLength,
-            row.form,
-            row.delivery,
-            row.unit,
-            row.factory,
-            factory.name,
-            ...(row.specifications ?? []).flatMap((item) => [
-              item.label,
-              item.value,
-            ]),
-          ]
-            .filter(Boolean)
-            .join(" "),
-        })),
+        factory.rows.map((row) =>
+          buildCatalogSearchRow(group.label, category, factory, row),
+        ),
       ),
     ),
   }));
 }
 
+/**
+ * Project and index searchable rows from live group catalogs without blocking
+ * the main thread past the 50ms long-task budget.
+ */
+export async function buildCatalogSearchGroupsAsync(
+  baseGroups: readonly ProductGroup[],
+  catalogs: GroupCatalog[],
+): Promise<CatalogSearchGroup[]> {
+  const categoriesByGroup = new Map(
+    catalogs.map((catalog) => [catalog.id, catalog.categories]),
+  );
+  const result: CatalogSearchGroup[] = [];
+  let deadline = performance.now() + LONG_TASK_BUDGET_MS;
+
+  for (const group of baseGroups) {
+    const rows: CatalogSearchRow[] = [];
+    for (const category of categoriesByGroup.get(group.id) ?? []) {
+      for (const factory of category.factories) {
+        for (const row of factory.rows) {
+          rows.push(buildCatalogSearchRow(group.label, category, factory, row));
+          if (performance.now() >= deadline) {
+            await yieldToMain();
+            deadline = performance.now() + LONG_TASK_BUDGET_MS;
+          }
+        }
+      }
+    }
+    result.push({ ...group, rows });
+  }
+
+  return result;
+}
+
 export const loadCatalogSearchGroups = createRetryableLoader<CatalogSearchGroup[]>(
   () =>
     loadAllGroupCatalogs().then((catalogs) =>
-      buildCatalogSearchGroups(productGroups, catalogs),
+      buildCatalogSearchGroupsAsync(productGroups, catalogs),
     ),
 );
 
@@ -195,6 +269,6 @@ export function evaluateCatalogSearch(
       : {
           categoryId: initialCategoryIdOf(selectedGroupId),
         },
-    statusMessage: `${totalCount.toLocaleString("fa-IR")} نتیجه برای «${trimmed}» پیدا شد.`,
+    statusMessage: `${formatPersianNumber(totalCount)} نتیجه برای «${trimmed}» پیدا شد.`,
   };
 }

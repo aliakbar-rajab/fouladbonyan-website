@@ -100,6 +100,32 @@ function persianNumberFormat(maximumFractionDigits) {
   return format;
 }
 
+/**
+ * Format a number using Persian numerals with a fixed number of fraction digits.
+ *
+ * @param {number} value
+ * @param {number} fractionDigits
+ * @returns {string}
+ */
+export function formatPersianFixed(value, fractionDigits) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "";
+  return persianFixedNumberFormat(fractionDigits).format(value);
+}
+
+const persianFixedNumberFormats = new Map();
+
+function persianFixedNumberFormat(fractionDigits) {
+  let format = persianFixedNumberFormats.get(fractionDigits);
+  if (!format) {
+    format = new Intl.NumberFormat("fa-IR", {
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    });
+    persianFixedNumberFormats.set(fractionDigits, format);
+  }
+  return format;
+}
+
 const ones = [
   "", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه",
   "ده", "یازده", "دوازده", "سیزده", "چهارده", "پانزده", "شانزده",

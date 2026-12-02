@@ -150,7 +150,12 @@ export function SteelPriceOverview() {
         </p>
       </div>
 
-      <div className="overview-table-wrapper">
+      <div
+        className="overview-table-wrapper"
+        tabIndex={0}
+        role="region"
+        aria-label="جدول خلاصه قیمت روز آهن و مقاطع فولادی"
+      >
         <table
           className="overview-table"
           aria-label="جدول خلاصه قیمت روز آهن و مقاطع فولادی"

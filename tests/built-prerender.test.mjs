@@ -266,10 +266,10 @@ test("F14: all mill cards on /rebar/ribbed/ render visibly with Quick Mill Filte
 
   assert.equal(countRows(html), ribbed.rows);
 
-  // Quick Mill Filter Bar uses buttons (no crawlable ?factory= links)
-  assert.match(html, /<nav class="mill-quick-bar"/);
+  // Quick Mill Filter Bar uses buttons inside a group (no crawlable ?factory= links)
+  assert.match(html, /<div class="mill-quick-bar" role="group"/);
   const quickBarHtml =
-    html.match(/<nav class="mill-quick-bar"[\s\S]*?<\/nav>/)?.[0] ?? "";
+    html.match(/<div class="mill-quick-bar" role="group"[\s\S]*?<\/div>/)?.[0] ?? "";
   assert.match(quickBarHtml, /<button type="button"/);
   assert.doesNotMatch(quickBarHtml, /<a\b/i);
 

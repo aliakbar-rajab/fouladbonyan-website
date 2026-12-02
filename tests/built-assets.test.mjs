@@ -19,6 +19,9 @@ test("production output contains required GitHub Pages files", async () => {
       "fonts/b-titr-bold.woff",
       "fonts/b-titr-bold.woff2",
       "brand/bonyan-foulad-daria-logo.webp",
+      "brand/bonyan-foulad-daria-mark-120.avif",
+      "brand/bonyan-foulad-daria-mark-330.avif",
+      "brand/bonyan-foulad-daria-mark-print.avif",
       "categories/hero-rebar-1680.jpg",
       "categories/hero-beam-1680.jpg",
       "categories/hero-sheet-1680.jpg",
@@ -342,4 +345,18 @@ test("F13: responsive images, modern formats (WebP/AVIF), alt text, and preload 
     /<img src="\/categories\/01-rebar\.jpg" alt="" width="40" height="40"/,
     "Overview table thumb must keep decorative alt=''",
   );
+
+  // 6. Manifest theme colors match index.html and static media directories have Cache-Control
+  const manifest = JSON.parse(await readDist("manifest.webmanifest"));
+  assert.equal(manifest.theme_color, "#090c0f");
+  assert.equal(manifest.background_color, "#090c0f");
+
+  const headersRaw = await readDist("_headers");
+  for (const dir of ["/categories/*", "/brand/*", "/textures/*"]) {
+    assert.match(
+      headersRaw,
+      new RegExp(`${dir.replace(/[/*]/g, "\\$&")}\\r?\\n\\s+Cache-Control:\\s*public,\\s*max-age=`),
+      `dist/_headers must set Cache-Control for ${dir}`,
+    );
+  }
 });

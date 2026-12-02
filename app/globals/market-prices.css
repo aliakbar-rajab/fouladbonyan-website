@@ -58,6 +58,7 @@
 .market-status-dot {
   width: 0.7rem;
   height: 0.7rem;
+  border: 1px solid transparent;
   border-radius: 50%;
   background: var(--brand-yellow);
   box-shadow: 0 0 0 0.3rem rgb(246 181 0 / 12%);
@@ -72,6 +73,16 @@
 
 .market-status-dot.is-unavailable {
   background: #d9a441;
+}
+
+@media (forced-colors: active) {
+  .market-status-dot {
+    border-color: CanvasText;
+  }
+
+  .market-status-dot.is-unavailable {
+    border-style: dashed;
+  }
 }
 
 .market-status-actions {

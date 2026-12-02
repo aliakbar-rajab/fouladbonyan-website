@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  formatPersianFixed,
   formatPersianNumber,
   parsePersianNumber,
   rialToWords,
@@ -113,6 +114,25 @@ test("formatPersianNumber matches toLocaleString('fa-IR') exactly at every preci
       );
     }
   }
+});
+
+test("formatPersianFixed matches toLocaleString('fa-IR') with fixed fraction digits", () => {
+  const values = [0, 8 * 7.85, 10 * 7.85, 12.3, 1234.567, -45.2];
+  for (const digits of [0, 1, 2, 3]) {
+    for (const value of values) {
+      assert.equal(
+        formatPersianFixed(value, digits),
+        value.toLocaleString("fa-IR", {
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits,
+        }),
+        `${value} fixed to ${digits} digits`,
+      );
+    }
+  }
+  assert.equal(formatPersianFixed(null, 1), "");
+  assert.equal(formatPersianFixed(undefined, 1), "");
+  assert.equal(formatPersianFixed(Number.NaN, 1), "");
 });
 
 test("rialToWords converts Rial amounts to Persian words accurately", () => {

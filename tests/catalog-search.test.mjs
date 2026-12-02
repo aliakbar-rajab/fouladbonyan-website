@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildCatalogSearchGroups,
+  buildCatalogSearchGroupsAsync,
   evaluateCatalogSearch,
   filterProductGroups,
   normalizeSearchText,
@@ -128,4 +129,72 @@ test("evaluateCatalogSearch handles queries with no matching products cleanly", 
 
   assert.equal(result.matchedGroups.length, 0);
   assert.match(result.statusMessage, /نتیجه‌ای برای «محصول_ناموجود_xyz» پیدا نشد/);
+});
+
+test("buildCatalogSearchGroups pre-computes normalizedSearchText and filterProductGroups reuses it", () => {
+  const searchGroups = buildCatalogSearchGroups(productGroups, mockCatalogs);
+  const rebarGroup = searchGroups.find((g) => g.id === "rebar");
+  assert.ok(rebarGroup);
+  for (const row of rebarGroup.rows) {
+    assert.ok(row.normalizedSearchText.length > 0);
+    assert.equal(row.normalizedSearchText, normalizeSearchText(row.normalizedSearchText));
+  }
+
+  // Mutating unnormalized fields while keeping normalizedSearchText proves
+  // filterProductGroups matches against the pre-normalized string directly.
+  const preNormalizedOnly = [
+    {
+      id: "rebar",
+      label: "میلگرد",
+      rows: [
+        {
+          product: "unmatched",
+          origin: "unmatched",
+          unit: "کیلوگرم",
+          normalizedSearchText: "میلگرد کاشان 10",
+        },
+      ],
+    },
+  ];
+  const matched = filterProductGroups(preNormalizedOnly, "كاشان ۱۰");
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0].rows.length, 1);
+});
+
+test("buildCatalogSearchGroupsAsync matches sync output and yields via scheduler.yield when budget is exceeded", async (t) => {
+  const syncGroups = buildCatalogSearchGroups(productGroups, mockCatalogs);
+
+  let fakeNow = 0;
+  t.mock.method(performance, "now", () => {
+    fakeNow += 30;
+    return fakeNow;
+  });
+
+  let yieldCount = 0;
+  const originalScheduler = globalThis.scheduler;
+  Object.defineProperty(globalThis, "scheduler", {
+    configurable: true,
+    value: {
+      yield: async () => {
+        yieldCount += 1;
+      },
+    },
+  });
+  t.after(() => {
+    if (originalScheduler === undefined) {
+      delete globalThis.scheduler;
+    } else {
+      Object.defineProperty(globalThis, "scheduler", {
+        configurable: true,
+        value: originalScheduler,
+      });
+    }
+  });
+
+  const asyncGroups = await buildCatalogSearchGroupsAsync(
+    productGroups,
+    mockCatalogs,
+  );
+  assert.deepEqual(asyncGroups, syncGroups);
+  assert.ok(yieldCount > 0, "expected buildCatalogSearchGroupsAsync to yield past 50ms budget");
 });

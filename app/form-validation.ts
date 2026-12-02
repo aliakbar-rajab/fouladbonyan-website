@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import { toAsciiDigits } from "./persian-numbers.mjs";
+import { formatPersianNumber, toAsciiDigits } from "./persian-numbers.mjs";
 
 export type FieldErrors = Record<string, string>;
 
@@ -147,7 +147,7 @@ export function validateMinimumText(
   const requiredError = validateRequired(value, label);
   if (requiredError) return requiredError;
   if (value.trim().length < minimum) {
-    return `${label} باید حداقل ${minimum.toLocaleString("fa-IR")} حرف باشد.`;
+    return `${label} باید حداقل ${formatPersianNumber(minimum)} حرف باشد.`;
   }
   return "";
 }

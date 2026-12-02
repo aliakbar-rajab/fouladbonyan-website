@@ -29,6 +29,9 @@ import {
  */
 
 const LOGO_SRC = "/brand/bonyan-foulad-daria-mark-print.webp";
+const LOGO_AVIF_SRC = "/brand/bonyan-foulad-daria-mark-print.avif";
+const LOGO_WIDTH = 834;
+const LOGO_HEIGHT = 869;
 const DOCUMENT_TITLE = "پیش‌فاکتور";
 /** A fresh landscape document in the app starts with seven item rows. */
 const DEFAULT_ROW_COUNT = 7;
@@ -48,7 +51,7 @@ const seller = {
   website: new URL(siteConfig.siteUrl).hostname.replace(/^(?!www\.)/, "www."),
 };
 
-const formatAmount = (value: number) => value.toLocaleString("fa-IR");
+const formatAmount = (value: number) => formatPersianNumber(value, 3);
 
 function formatQuantity(quantity: string) {
   const parsed = parsePersianNumber(quantity);
@@ -149,7 +152,17 @@ function InvoiceSourceSheet({ quote }: { quote: GeneratedQuote }) {
         <p className="inv-doc-title inv-editable-field">{DOCUMENT_TITLE}</p>
         <div className="inv-brand">
           <span className="inv-logo-chip">
-            <img alt="آرم شرکت" className="inv-logo" src={LOGO_SRC} />
+            <picture>
+              <source type="image/avif" srcSet={LOGO_AVIF_SRC} />
+              <img
+                alt="آرم شرکت"
+                className="inv-logo"
+                src={LOGO_SRC}
+                width={LOGO_WIDTH}
+                height={LOGO_HEIGHT}
+                decoding="async"
+              />
+            </picture>
           </span>
           <div className="inv-brand-text">
             <p className="inv-company-name-display inv-editable-field" dir="rtl">
@@ -229,6 +242,7 @@ function InvoiceSourceSheet({ quote }: { quote: GeneratedQuote }) {
 
       <div className="inv-table-frame">
         <table className="inv-table">
+          <caption className="sr-only">اقلام {DOCUMENT_TITLE}</caption>
           <colgroup>
             <col className="inv-col-del inv-no-print" />
             <col className="inv-col-row" />
@@ -240,13 +254,13 @@ function InvoiceSourceSheet({ quote }: { quote: GeneratedQuote }) {
           </colgroup>
           <thead>
             <tr>
-              <th className="inv-no-print" />
-              <th>ردیف</th>
-              <th>شرح کالا یا خدمات</th>
-              <th>تعداد / مقدار</th>
-              <th>واحد</th>
-              <th>مبلغ واحد (ریال)</th>
-              <th>مبلغ کل (ریال)</th>
+              <th className="inv-no-print" scope="col" aria-label="حذف ردیف" />
+              <th scope="col">ردیف</th>
+              <th scope="col">شرح کالا یا خدمات</th>
+              <th scope="col">تعداد / مقدار</th>
+              <th scope="col">واحد</th>
+              <th scope="col">مبلغ واحد (ریال)</th>
+              <th scope="col">مبلغ کل (ریال)</th>
             </tr>
           </thead>
           <tbody>
@@ -293,7 +307,7 @@ function InvoiceSourceSheet({ quote }: { quote: GeneratedQuote }) {
               </tr>
             ))}
             {Array.from({ length: blankRows }, (_, index) => (
-              <tr key={`blank-${index}`}>
+              <tr key={`blank-${index}`} aria-hidden="true">
                 <td className="inv-no-print" />
                 <td className="row-index">
                   <span className="row-index-badge" />
@@ -394,7 +408,16 @@ function ContinuationHead({ quote }: { quote: GeneratedQuote }) {
   return (
     <header className="print-continuation-head">
       <div className="print-continuation-brand">
-        <img alt="" src={LOGO_SRC} />
+        <picture>
+          <source type="image/avif" srcSet={LOGO_AVIF_SRC} />
+          <img
+            alt=""
+            src={LOGO_SRC}
+            width={LOGO_WIDTH}
+            height={LOGO_HEIGHT}
+            decoding="async"
+          />
+        </picture>
         <strong>{seller.name}</strong>
       </div>
       <div className="print-continuation-title">ادامهٔ {DOCUMENT_TITLE}</div>

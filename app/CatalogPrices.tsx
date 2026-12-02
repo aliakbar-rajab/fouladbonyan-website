@@ -15,6 +15,7 @@ import {
 } from "./category-meta";
 import { loadGroupCatalog, type GroupCatalog } from "./catalog-reader";
 import { RebarWeightCalculator } from "./RebarWeightCalculator";
+import { BeamIcon, RebarChartIcon } from "./icons";
 import { CatalogLoadMessage } from "./site-ui";
 import { useCatalogData } from "./use-catalog-data";
 import { CatalogSummaryBanner } from "./CatalogSummaryBanner";
@@ -105,12 +106,15 @@ export function PriceCatalog({
     if (!nav || nav.scrollWidth <= nav.clientWidth) return;
     const activeTab = nav.querySelector<HTMLElement>('[aria-current="page"]');
     if (!activeTab) return;
-    const targetLeft =
-      activeTab.offsetLeft - (nav.clientWidth - activeTab.offsetWidth) / 2;
-    if (typeof nav.scrollTo === "function") {
-      nav.scrollTo({ left: targetLeft, behavior: "smooth" });
-    } else {
-      nav.scrollLeft = targetLeft;
+    const reduceMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (typeof activeTab.scrollIntoView === "function") {
+      activeTab.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        inline: "center",
+        block: "nearest",
+      });
     }
   }, [category.id]);
 
@@ -221,7 +225,7 @@ function RebarGuideSidebar() {
       aria-label="راهنماهای فنی میلگرد"
     >
       <div className="sidebar-guide-card-header">
-        <span aria-hidden="true">📐</span>
+        <RebarChartIcon />
         <strong>راهنمای فنی میلگرد</strong>
       </div>
       <div className="sidebar-guide-card-links">
@@ -243,7 +247,7 @@ function BeamGuideSidebar() {
       aria-label="راهنماهای فنی تیرآهن"
     >
       <div className="sidebar-guide-card-header">
-        <span aria-hidden="true">📊</span>
+        <BeamIcon />
         <strong>راهنماهای فنی تیرآهن</strong>
       </div>
       <div className="sidebar-guide-card-links">

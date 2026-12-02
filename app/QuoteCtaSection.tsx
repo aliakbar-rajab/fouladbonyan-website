@@ -2,6 +2,7 @@ import { QUOTE_FORM_HREF } from "./site-route";
 import {
   ChevronLeftBoldIcon,
   ClockFastIcon,
+  HexBadgeSvg,
   IsometricCubeIcon,
   ShieldSecurityIcon,
   TargetPrecisionIcon,
@@ -67,21 +68,7 @@ export function QuoteCtaSection() {
 
           <div className="quote-action">
             <div className="quote-badge" aria-hidden="true">
-              <svg
-                className="quote-hex-svg"
-                viewBox="0 0 100 115"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <polygon
-                  points="50,2 96,28 96,87 50,113 4,87 4,28"
-                  className="quote-hex-bg"
-                />
-                <polygon
-                  points="50,2 96,28 96,87 50,113 4,87 4,28"
-                  className="quote-hex-border"
-                />
-              </svg>
+              <HexBadgeSvg />
               <div className="quote-cube-wrapper">
                 <IsometricCubeIcon className="quote-cube-icon" />
               </div>

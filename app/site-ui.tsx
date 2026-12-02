@@ -1,3 +1,8 @@
+import { ContactLink } from "./ContactLink";
+import { PhoneIcon, WhatsAppIcon } from "./icons";
+import { siteConfig } from "./site-config";
+import { QUOTE_FORM_HREF } from "./site-route";
+
 export function Brand({
   headerLogo = false,
   href = "#top",
@@ -29,16 +34,23 @@ export function Brand({
          * priority: the hero photo is the page's LCP and this should not
          * compete with it for the first bytes.
          */
-        <img
-          className="brand-mark-img"
-          src="/brand/bonyan-foulad-daria-mark-330.webp"
-          srcSet="/brand/bonyan-foulad-daria-mark-120.webp 120w, /brand/bonyan-foulad-daria-mark-330.webp 330w"
-          sizes="(max-width: 900px) 40px, 110px"
-          alt=""
-          width="571"
-          height="603"
-          decoding="async"
-        />
+        <picture>
+          <source
+            type="image/avif"
+            srcSet="/brand/bonyan-foulad-daria-mark-120.avif 120w, /brand/bonyan-foulad-daria-mark-330.avif 330w"
+            sizes="(max-width: 900px) 40px, 110px"
+          />
+          <img
+            className="brand-mark-img"
+            src="/brand/bonyan-foulad-daria-mark-330.webp"
+            srcSet="/brand/bonyan-foulad-daria-mark-120.webp 120w, /brand/bonyan-foulad-daria-mark-330.webp 330w"
+            sizes="(max-width: 900px) 40px, 110px"
+            alt=""
+            width="571"
+            height="603"
+            decoding="async"
+          />
+        </picture>
       ) : (
         <span className="brand-mark" aria-hidden="true">
           <i />
@@ -90,5 +102,49 @@ export function CatalogLoadMessage({
     <p className="catalog-load-state" role="status">
       در حال دریافت {subject}…
     </p>
+  );
+}
+
+export function MobileActionsBar({
+  useContactLink = false,
+  actionHref = QUOTE_FORM_HREF,
+  actionLabel = "درخواست پیش‌فاکتور",
+  actionExternal = false,
+}: {
+  useContactLink?: boolean;
+  actionHref?: string;
+  actionLabel?: string;
+  actionExternal?: boolean;
+} = {}) {
+  const callContent = (
+    <>
+      <PhoneIcon className="mobile-action-icon" />
+      تماس
+    </>
+  );
+
+  return (
+    <div className="mobile-actions" role="group" aria-label="اقدام‌های سریع">
+      {useContactLink ? (
+        <ContactLink>{callContent}</ContactLink>
+      ) : (
+        <a href={siteConfig.contact.phones[0].href}>{callContent}</a>
+      )}
+      <a
+        href={siteConfig.contact.whatsappCommunityUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <WhatsAppIcon className="mobile-action-icon" />
+        واتساپ
+      </a>
+      <a
+        href={actionHref}
+        target={actionExternal ? "_blank" : undefined}
+        rel={actionExternal ? "noopener noreferrer" : undefined}
+      >
+        {actionLabel}
+      </a>
+    </div>
   );
 }

@@ -21,7 +21,6 @@ import {
   writeQuoteHandoff,
   type QuoteHandoff,
 } from "./page-load-handoff";
-import { ChevronDownIcon } from "./icons";
 import { quoteProductForCategory } from "./quote-request";
 import { QUOTE_FORM_HREF } from "./site-route";
 
@@ -232,8 +231,9 @@ export function FactoryPriceCardList({
   return (
     <>
       {showQuickMillBar ? (
-        <nav
+        <div
           className="mill-quick-bar"
+          role="group"
           aria-label={`فیلتر سریع ${category.groupingLabel}`}
         >
           <button
@@ -255,7 +255,7 @@ export function FactoryPriceCardList({
               {mill}
             </button>
           ))}
-        </nav>
+        </div>
       ) : null}
 
       <div className="rebar-result-bar">
@@ -281,7 +281,9 @@ export function FactoryPriceCardList({
       </div>
 
       <div className="factory-price-list" id={factoryListId}>
-        {filteredFactories.map((factory) => (
+        {filteredFactories.map((factory, factoryIndex) => {
+          const captionId = `${factoryListId}-caption-${factoryIndex}`;
+          return (
           <section className="factory-price-card" key={factory.name}>
             <header>
               <h4>
@@ -298,7 +300,12 @@ export function FactoryPriceCardList({
               </p>
             </header>
 
-            <div className="table-scroll">
+            <div
+              className="table-scroll"
+              tabIndex={0}
+              role="region"
+              aria-labelledby={captionId}
+            >
               <table
                 className={
                   showApproxWeight
@@ -306,7 +313,7 @@ export function FactoryPriceCardList({
                     : "rebar-price-table"
                 }
               >
-                <caption className="sr-only">
+                <caption id={captionId} className="sr-only">
                   قیمت {category.label} {category.groupingLabel} {factory.name}
                 </caption>
                 <thead>
@@ -348,12 +355,10 @@ export function FactoryPriceCardList({
                             <button
                               type="button"
                               aria-expanded={expanded}
-                              aria-controls={`row-detail-${row.id}`}
+                              aria-controls={expanded ? `row-detail-${row.id}` : undefined}
                               aria-label={`جزئیات ${row.title}`}
                               onClick={() => onToggleRow(row.id)}
-                            >
-                              <ChevronDownIcon />
-                            </button>
+                            />
                           </td>
                           <td data-label="سایز">
                             {sizeDisplay.ltr ? (
@@ -452,7 +457,8 @@ export function FactoryPriceCardList({
               </table>
             </div>
           </section>
-        ))}
+          );
+        })}
       </div>
 
       {!filteredFactories.length ? (

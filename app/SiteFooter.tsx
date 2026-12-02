@@ -1,8 +1,21 @@
 import GlassSurface from "./GlassSurface";
 import { LightPillar } from "./LightPillar";
-import { WhatsAppIcon } from "./icons";
+import {
+  ArrowUpIcon,
+  ChevronLeftBoldIcon,
+  ClockFastIcon,
+  MailIcon,
+  MapPinIcon,
+  PhoneIcon,
+  WhatsAppIcon,
+} from "./icons";
 import { footerQuickLinks, siteConfig } from "./site-config";
 import { Brand } from "./site-ui";
+
+const persianYearFormatter = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+  year: "numeric",
+  timeZone: "Asia/Tehran",
+});
 
 /*
  * Sales lines are judged by look, not order: repeated digits and round
@@ -106,7 +119,7 @@ export function SiteFooter({ topHref = "#top" }: SiteFooterProps) {
               </p>
               <a className="footer-call" href={siteConfig.contact.phones[0].href} dir="ltr">
                 <span className="footer-call-icon" aria-hidden="true">
-                  ☎
+                  <PhoneIcon />
                 </span>
                 <span>{siteConfig.contact.phones[0].label}</span>
               </a>
@@ -119,12 +132,12 @@ export function SiteFooter({ topHref = "#top" }: SiteFooterProps) {
             <p className="footer-lines-title">خطوط ارتباطی واحد فروش</p>
             {workingHours ? (
               <span className="footer-lines-hours">
-                <span aria-hidden="true">◷</span> ساعات کاری {workingHours}
+                <ClockFastIcon /> ساعات کاری {workingHours}
               </span>
             ) : null}
             <a className="footer-lines-map" href="/contact/">
               نقشه و نشانی کامل
-              <span aria-hidden="true">←</span>
+              <ChevronLeftBoldIcon />
             </a>
           </div>
 
@@ -161,7 +174,7 @@ export function SiteFooter({ topHref = "#top" }: SiteFooterProps) {
                   href={`mailto:${siteConfig.contact.officialEmail}`}
                   dir="ltr"
                 >
-                  <span aria-hidden="true">✉</span>
+                  <MailIcon />
                   {siteConfig.contact.officialEmail}
                 </a>
               </GlassSurface>
@@ -171,7 +184,7 @@ export function SiteFooter({ topHref = "#top" }: SiteFooterProps) {
               variant="chip"
             >
               <address className="fg-chip-content">
-                <span aria-hidden="true">⌖</span>
+                <MapPinIcon />
                 {`${siteConfig.business.city}، ${siteConfig.business.address}`}
               </address>
             </GlassSurface>
@@ -179,14 +192,14 @@ export function SiteFooter({ topHref = "#top" }: SiteFooterProps) {
 
           <div className="footer-base-legal">
             <span className="footer-copyright" suppressHydrationWarning>
-              {`© ${new Date().getFullYear().toLocaleString("fa-IR", { useGrouping: false })} ${siteConfig.brand.name} · کلیه حقوق محفوظ است.`}
+              {`© ${persianYearFormatter.format(new Date())} ${siteConfig.brand.name} · کلیه حقوق محفوظ است.`}
             </span>
             <a href="/privacy/">حریم خصوصی</a>
             <a href="/terms/">شرایط استفاده</a>
             <a href="/shipping-delivery/">شرایط ارسال</a>
             <a href="/complaints/">ثبت شکایت</a>
             <a className="footer-top-link" href={topHref}>
-              بازگشت به بالا <span aria-hidden="true">↑</span>
+              بازگشت به بالا <ArrowUpIcon />
             </a>
           </div>
         </div>

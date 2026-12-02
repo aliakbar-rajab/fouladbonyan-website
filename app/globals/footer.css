@@ -508,7 +508,14 @@
 }
 
 .footer-call-icon {
+  display: inline-flex;
+  align-items: center;
   font-size: 1.1rem;
+}
+
+.footer-call-icon svg {
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 /* --------------------------------------------------------------------------
@@ -563,12 +570,22 @@
 }
 
 .footer-lines-hours {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   color: #b8b2a8;
   font-size: 0.83rem;
 }
 
-.footer-lines-hours span {
+.footer-lines-hours span,
+.footer-lines-hours svg {
   color: var(--brand-yellow);
+}
+
+.footer-lines-hours svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
 }
 
 .footer-lines-map {
@@ -582,6 +599,12 @@
   font-weight: 800;
   translate: 0 0;
   transition: color 0.18s ease;
+}
+
+.footer-lines-map svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
 }
 
 .footer-lines-map:hover {
@@ -726,9 +749,16 @@ address.fg-chip-content {
   padding-block: 0.45rem;
 }
 
-.fg-chip-content span {
+.fg-chip-content span,
+.fg-chip-content svg {
   color: #8a847b;
   transition: color 0.18s ease;
+}
+
+.fg-chip-content svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
 }
 
 .fg-chip--link:hover {
@@ -743,7 +773,8 @@ address.fg-chip-content {
   color: #ffd15e;
 }
 
-.fg-chip--link:hover .fg-chip-content span {
+.fg-chip--link:hover .fg-chip-content span,
+.fg-chip--link:hover .fg-chip-content svg {
   color: #d3ac57;
 }
 
@@ -772,7 +803,16 @@ address.fg-chip-content {
 }
 
 .footer-top-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   font-weight: 700;
+}
+
+.footer-top-link svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
 }
 
 .mobile-actions {
@@ -828,6 +868,19 @@ address.fg-chip-content {
     border-color: rgba(255, 255, 255, 0.35);
     background: linear-gradient(135deg, var(--brand-yellow) 0%, #e29e00 100%);
     box-shadow: 0 4px 12px rgba(246, 181, 0, 0.3);
+  }
+
+  @media (prefers-contrast: more) {
+    .mobile-actions {
+      background: var(--white);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      border-top-color: var(--ink);
+    }
+
+    .mobile-actions a {
+      border-color: var(--ink);
+    }
   }
 }
 

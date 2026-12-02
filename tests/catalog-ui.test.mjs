@@ -1231,3 +1231,82 @@ test("forms and calculator stylesheets use :user-invalid parity and field-sizing
     /\.quote-sheet\s+\.quote-qty-control\s+select\s*\{[^}]*field-sizing:\s*content;[^}]*width:\s*auto;[^}]*max-inline-size:\s*20ch;/s,
   );
 });
+
+test("F-13, F-15, F-31: icons, disclosures, table scroll regions, and invoice semantics stay accessible", async () => {
+  const user = userEvent.setup({ document });
+  const icons = await import("../app/icons.tsx");
+  const { QuoteDocument } = await import("../app/QuoteDocument.tsx");
+
+  // Every decorative icon omits role="img", hides from AT, and sets focusable="false".
+  for (const [name, exported] of Object.entries(icons)) {
+    if (typeof exported !== "function") continue;
+    const { container, unmount } = render(React.createElement(exported));
+    const svg = container.querySelector("svg");
+    assert.ok(svg, `${name} should render an <svg>`);
+    assert.equal(svg.getAttribute("role"), null, `${name} must not mix role="img" with aria-hidden`);
+    assert.equal(svg.getAttribute("aria-hidden"), "true");
+    assert.equal(svg.getAttribute("focusable"), "false");
+    unmount();
+  }
+
+  // Catalog table rows use CSS mask chevrons (no inline SVGs), omit dangling aria-controls,
+  // and expose keyboard-focusable table-scroll regions + role="group" quick bar.
+  renderWide();
+  const quickBar = document.querySelector(".mill-quick-bar");
+  assert.equal(quickBar.tagName, "DIV");
+  assert.equal(quickBar.getAttribute("role"), "group");
+
+  const tableScroll = document.querySelector(".table-scroll");
+  assert.equal(tableScroll.getAttribute("tabindex"), "0");
+  assert.equal(tableScroll.getAttribute("role"), "region");
+  const labelledBy = tableScroll.getAttribute("aria-labelledby");
+  assert.ok(labelledBy && document.getElementById(labelledBy)?.tagName === "CAPTION");
+
+  const expandButton = document.querySelector(".row-expand-cell button");
+  assert.equal(expandButton.querySelector("svg"), null, "row chevron should render via CSS mask");
+  assert.equal(expandButton.getAttribute("aria-expanded"), "false");
+  assert.equal(expandButton.getAttribute("aria-controls"), null);
+  await user.click(expandButton);
+  assert.equal(expandButton.getAttribute("aria-expanded"), "true");
+  const detailId = expandButton.getAttribute("aria-controls");
+  assert.ok(detailId && document.getElementById(detailId));
+
+  // Collapsed RebarWeightCalculator omits dangling aria-controls until opened.
+  cleanup();
+  render(
+    React.createElement(PriceCatalog, {
+      catalog,
+      phoneHref,
+      sidebarExtra: React.createElement(RebarWeightCalculator),
+    }),
+  );
+  const calcToggle = screen.getByRole("button", { name: /محاسبه وزن میلگرد/ });
+  assert.equal(calcToggle.getAttribute("aria-controls"), null);
+  await user.click(calcToggle);
+  assert.equal(calcToggle.getAttribute("aria-controls"), "rebar-weight-calculator");
+
+  // QuoteDocument table includes caption, column scopes, and aria-hidden blank filler rows.
+  cleanup();
+  render(
+    React.createElement(QuoteDocument, {
+      quote: {
+        number: "۱۴۰۵-۰۱-۰۰۱",
+        date: "۱۴۰۵/۰۱/۱۰",
+        fullName: "کاربر نمونه",
+        destination: "تهران",
+        phone: "09120000000",
+        items: [{ productLabel: "میلگرد", dimensions: "۱۶", quantity: "2", unit: "تن", unitPriceRial: 1000, totalRial: 2000 }],
+        totalRial: 2000,
+        taxRate: 0.1,
+        taxRial: 200,
+        netTotalRial: 2200,
+        notes: "",
+      },
+    }),
+  );
+  const invTable = document.querySelector(".inv-table");
+  assert.ok(invTable.querySelector("caption"));
+  assert.ok([...invTable.querySelectorAll("thead th")].every((th) => th.getAttribute("scope") === "col"));
+  const blankRows = invTable.querySelectorAll('tbody tr[aria-hidden="true"]');
+  assert.ok(blankRows.length > 0);
+});

@@ -257,7 +257,7 @@
   align-items: center;
   gap: 0.3rem;
   padding-inline: 0.85rem;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
   color: var(--header-ink);
@@ -589,10 +589,23 @@
 .mega-other-products button[aria-pressed="true"],
 .mega-other-products a[aria-current="true"],
 .mega-other-products a.is-active {
-  box-shadow: inset 3px 0 var(--brand-yellow);
+  border-inline-start: 3px solid var(--brand-yellow);
   background: #fff3cf;
   color: #292a30;
   font-weight: 900;
+}
+
+@media (forced-colors: active) {
+  .primary-nav > a[aria-current="page"],
+  .products-menu > button[aria-expanded="true"] {
+    border-color: Highlight;
+  }
+
+  .mega-other-products button[aria-pressed="true"],
+  .mega-other-products a[aria-current="true"],
+  .mega-other-products a.is-active {
+    border-inline-start-color: Highlight;
+  }
 }
 
 /* Mobile navigation modal dialog ----------------------------------------- */

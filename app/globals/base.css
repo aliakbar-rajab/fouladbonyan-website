@@ -73,6 +73,7 @@
   --header-nav-h: 3.25rem;
   --header-mark-h: 7.25rem;
   --header-total-h: calc(var(--header-bar-h) + var(--header-nav-h) + 4px);
+  --icon-chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
 
   font-family:
     "Vazirmatn", Tahoma, Arial, sans-serif;

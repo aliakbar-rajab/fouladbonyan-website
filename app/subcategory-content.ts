@@ -1,4 +1,8 @@
-import { toPersianDigits } from "./persian-numbers.mjs";
+import {
+  formatPersianFixed,
+  formatPersianNumber,
+  toPersianDigits,
+} from "./persian-numbers.mjs";
 
 export type SubcategorySpecTable = {
   heading: string;
@@ -42,15 +46,12 @@ function buildCk45WeightRows(): readonly (readonly string[])[] {
   return CK45_SHEET_THICKNESSES.map((thicknessMm) => {
     // فرمول وزن ورق استاندارد: طول (۶ متر) × عرض (۲ متر) × ضخامت (میلی‌متر) × چگالی فولاد (۷٫۸۵)
     const sheetWeightKg = Math.round(6 * 2 * thicknessMm * 7.85);
-    const kgPerSqMeter = (thicknessMm * 7.85).toLocaleString("fa-IR", {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    });
+    const kgPerSqMeter = formatPersianFixed(thicknessMm * 7.85, 1);
     return [
       `${toPersianDigits(String(thicknessMm))} میلی‌متر`,
       "۶ × ۲ متر (۱۲ مترمربع)",
       `${kgPerSqMeter} کیلوگرم`,
-      `${sheetWeightKg.toLocaleString("fa-IR")} کیلوگرم`,
+      `${formatPersianNumber(sheetWeightKg)} کیلوگرم`,
     ];
   });
 }

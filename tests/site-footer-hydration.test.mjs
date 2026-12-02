@@ -6,19 +6,25 @@ import { renderToString } from "react-dom/server";
 import { JSDOM } from "jsdom";
 import { SiteFooter } from "../app/SiteFooter.tsx";
 
-test("SiteFooter hydrates cleanly when the client calendar year differs from the server build year", async () => {
-  const realGetFullYear = Date.prototype.getFullYear;
+test("SiteFooter hydrates cleanly when the client Persian year differs from the server build year", async () => {
+  const RealDate = globalThis.Date;
+  const withClock = (iso) =>
+    class extends RealDate {
+      constructor(...args) {
+        super(args.length ? args[0] : iso);
+      }
+    };
   let serverHtml;
 
   try {
-    // Simulate static HTML built in UTC on Dec 31, 2026.
-    Date.prototype.getFullYear = () => 2026;
+    // Simulate static HTML built at 23:59 Tehran time on Esfand 29, 1404.
+    globalThis.Date = withClock("2026-03-20T20:29:00.000Z");
     serverHtml = renderToString(createElement(SiteFooter));
   } finally {
-    Date.prototype.getFullYear = realGetFullYear;
+    globalThis.Date = RealDate;
   }
 
-  assert.match(serverHtml, /© ٢٠٢٦|© ۲۰۲۶/);
+  assert.match(serverHtml, /© ١٤٠٤|© ۱۴۰۴/);
 
   const dom = new JSDOM(
     `<!doctype html><html><body><div id="root">${serverHtml}</div></body></html>`,
@@ -66,8 +72,8 @@ test("SiteFooter hydrates cleanly when the client calendar year differs from the
   };
 
   try {
-    // Simulate a visitor in Tehran (UTC+03:30) already in 2027.
-    Date.prototype.getFullYear = () => 2027;
+    // Simulate a visitor in Tehran (UTC+03:30) already in 1405 (Farvardin 1, 00:01).
+    globalThis.Date = withClock("2026-03-20T20:31:00.000Z");
 
     const root = document.getElementById("root");
     assert.ok(root);
@@ -94,7 +100,7 @@ test("SiteFooter hydrates cleanly when the client calendar year differs from the
       `SiteFooter logged hydration warnings across year boundary:\n${hydrationWarnings.join("\n")}`,
     );
   } finally {
-    Date.prototype.getFullYear = realGetFullYear;
+    globalThis.Date = RealDate;
     reactRoot?.unmount();
     console.error = realConsoleError;
     dom.window.close();

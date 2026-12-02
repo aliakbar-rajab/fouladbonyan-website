@@ -92,7 +92,9 @@ function TermsContent() {
           معرفی خود به‌عنوان نماینده مجموعه مجاز نیست. برای تصمیم فنی یا مالی
           مهم، اطلاعات را با کارشناس مربوط تأیید کنید.
         </p>
-        <p className="page-updated">آخرین به‌روزرسانی: ۷ مرداد ۱۴۰۵</p>
+        <p className="page-updated">
+          آخرین به‌روزرسانی: <time dateTime="2026-07-29">۷ مرداد ۱۴۰۵</time>
+        </p>
       </section>
     </>
   );
@@ -145,7 +147,9 @@ function PrivacyContent() {
             "."
           )}
         </p>
-        <p className="page-updated">آخرین به‌روزرسانی: ۷ مرداد ۱۴۰۵</p>
+        <p className="page-updated">
+          آخرین به‌روزرسانی: <time dateTime="2026-07-29">۷ مرداد ۱۴۰۵</time>
+        </p>
       </section>
     </>
   );

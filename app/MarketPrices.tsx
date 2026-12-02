@@ -1,5 +1,6 @@
 import { presentPriceMovement } from "./catalog-presentation";
 import { EurIcon, GoldIcon, TetherIcon, UsdIcon, type IconProps } from "./icons";
+import { formatPersianNumber } from "./persian-numbers.mjs";
 import { useMarketPrices, type MarketPriceItem } from "./use-market-prices";
 import { PRICE_WORKSPACE_ID } from "./use-catalog-workspace";
 
@@ -27,7 +28,7 @@ const checkedAtFormatter = new Intl.DateTimeFormat("fa-IR", {
 });
 
 function formatPrice(value: number) {
-  return value.toLocaleString("fa-IR");
+  return formatPersianNumber(value, 3);
 }
 
 function formatUpdatedAt(iso: string) {
