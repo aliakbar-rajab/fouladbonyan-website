@@ -193,6 +193,116 @@ noscript {
   transform: translateY(0);
 }
 
+/*
+ * Horizontal scrollability shadows for overflow-x table wrappers. Uses
+ * scroll-state container queries where supported, scroll-driven animations on
+ * inline scroll timelines as the Baseline Newly Available fallback, and local
+ * background-attachment covers as a zero-JS last resort.
+ */
+.scroll-hint-x {
+  --scroll-shadow-size: 1.25rem;
+  --scroll-shadow-color: rgb(15 20 26 / 18%);
+  --scroll-shadow-start-origin: 0% 50%;
+  --scroll-shadow-end-origin: 100% 50%;
+  --scroll-surface: var(--white);
+  display: flex;
+  align-items: stretch;
+  scroll-padding-inline: var(--scroll-shadow-size);
+}
+
+.scroll-hint-x:dir(rtl) {
+  --scroll-shadow-start-origin: 100% 50%;
+  --scroll-shadow-end-origin: 0% 50%;
+}
+
+.scroll-hint-x > table {
+  flex: 1 0 auto;
+}
+
+.scroll-hint-x::before,
+.scroll-hint-x::after {
+  content: "";
+  display: block;
+  flex: 0 0 var(--scroll-shadow-size);
+  position: sticky;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.scroll-hint-x::before {
+  inset-inline-start: 0;
+  margin-inline-end: calc(-1 * var(--scroll-shadow-size));
+  background: radial-gradient(
+    farthest-side at var(--scroll-shadow-start-origin),
+    var(--scroll-shadow-color),
+    transparent
+  );
+}
+
+.scroll-hint-x::after {
+  inset-inline-end: 0;
+  margin-inline-start: calc(-1 * var(--scroll-shadow-size));
+  background: radial-gradient(
+    farthest-side at var(--scroll-shadow-end-origin),
+    var(--scroll-shadow-color),
+    transparent
+  );
+}
+
+@supports (container-type: scroll-state) {
+  .scroll-hint-x {
+    container-type: scroll-state;
+  }
+
+  @container scroll-state(scrollable: inline-start) {
+    .scroll-hint-x::before {
+      opacity: 1;
+    }
+  }
+
+  @container scroll-state(scrollable: inline-end) {
+    .scroll-hint-x::after {
+      opacity: 1;
+    }
+  }
+}
+
+@keyframes scroll-hint-shadow {
+  to {
+    opacity: 1;
+  }
+}
+
+@supports (animation-timeline: scroll()) and (not (container-type: scroll-state)) {
+  .scroll-hint-x::before,
+  .scroll-hint-x::after {
+    animation: scroll-hint-shadow linear both;
+    animation-timeline: scroll(nearest inline);
+  }
+
+  .scroll-hint-x::before {
+    animation-range: 0 2rem;
+  }
+
+  .scroll-hint-x::after {
+    animation-direction: reverse;
+    animation-range: calc(100% - 2rem) 100%;
+  }
+}
+
+@supports not ((container-type: scroll-state) or (animation-timeline: scroll())) {
+  .scroll-hint-x {
+    background:
+      linear-gradient(to right, var(--scroll-surface) 30%, transparent) left center / 2.25rem 100% no-repeat local,
+      linear-gradient(to left, var(--scroll-surface) 30%, transparent) right center / 2.25rem 100% no-repeat local,
+      radial-gradient(farthest-side at 0% 50%, var(--scroll-shadow-color), transparent) left center / var(--scroll-shadow-size) 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, var(--scroll-shadow-color), transparent) right center / var(--scroll-shadow-size) 100% no-repeat scroll,
+      var(--scroll-surface);
+  }
+}
+
 /* Responsive overrides for this module's own rules. */
 
 @media (max-width: 900px) {

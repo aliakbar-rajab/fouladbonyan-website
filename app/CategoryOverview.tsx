@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
   categoryPricing,
   type CategoryPricing,
@@ -29,9 +30,7 @@ function groupingCountLabel(category: CatalogCategory) {
  *
  * Derived from the category's credible rows rather than its stored summary,
  * for the reason CatalogSummaryBanner spells out: one upstream row carrying a
- * placeholder price otherwise sets the advertised floor. Shared by the table
- * row and the card below so the two shells cannot quote different prices for
- * the same category -- nor disagree about whether there is one to quote.
+ * placeholder price otherwise sets the advertised floor.
  */
 function overviewPrice(pricing: CategoryPricing) {
   return presentPriceRange(pricing.kind === "range" ? pricing : null);
@@ -55,7 +54,7 @@ function CategoryOverviewRow({
 
   return (
     <tr className="overview-row">
-      <td className="overview-cell-group">
+      <th scope="row" className="overview-cell-group">
         <a
           href={href}
           className="overview-group-link"
@@ -63,7 +62,7 @@ function CategoryOverviewRow({
         >
           <strong>قیمت {category.label}</strong>
         </a>
-      </td>
+      </th>
       <td className="overview-cell-types">
         <span>
           {groupingCountLabel(category)} · {formatPersianNumber(category.filters.sizes.length)} سایز
@@ -105,44 +104,6 @@ function CategoryOverviewRow({
   );
 }
 
-function CategoryOverviewCard({
-  groupId,
-  category,
-  pricing,
-}: {
-  groupId: ProductGroupId;
-  category: CatalogCategory;
-  pricing: CategoryPricing;
-}) {
-  const href = subcategoryHref(groupId, category.id);
-  const price = overviewPrice(pricing);
-
-  return (
-    <article className="overview-card">
-      <div className="overview-card-header">
-        <div>
-          <h4>
-            <a href={href}>قیمت {category.label}</a>
-          </h4>
-          <p>{groupingCountLabel(category)} · {formatPersianNumber(category.filters.sizes.length)} سایز</p>
-        </div>
-      </div>
-      <div className="overview-card-details">
-        <div className="overview-card-price">
-          <small>حدود قیمت:</small>
-          <strong>
-            {price.text}
-            {price.suffix ? ` ${price.suffix}` : ""}
-          </strong>
-        </div>
-        <a href={href} className="overview-card-btn">
-          مشاهده جدول کامل
-        </a>
-      </div>
-    </article>
-  );
-}
-
 function CategoryOverviewContent({
   groupId,
   catalog,
@@ -150,6 +111,7 @@ function CategoryOverviewContent({
   groupId: ProductGroupId;
   catalog: GroupCatalog;
 }) {
+  const captionId = useId();
   const group = getCategoryById(groupId);
   const categoryEntries = catalog.categories.map((category) => ({
     category,
@@ -167,15 +129,15 @@ function CategoryOverviewContent({
       </div>
 
       <div
-        className="overview-table-wrapper"
+        className="overview-table-wrapper scroll-hint-x"
         tabIndex={0}
         role="region"
-        aria-label={`جدول خلاصه قیمت انواع ${catalog.label}`}
+        aria-labelledby={captionId}
       >
-        <table
-          className="overview-table"
-          aria-label={`جدول خلاصه قیمت انواع ${catalog.label}`}
-        >
+        <table className="overview-table">
+          <caption id={captionId} className="sr-only">
+            جدول خلاصه قیمت انواع {catalog.label}
+          </caption>
           <thead>
             <tr>
               <th scope="col">نوع {catalog.label}</th>
@@ -197,17 +159,6 @@ function CategoryOverviewContent({
             ))}
           </tbody>
         </table>
-      </div>
-
-      <div className="overview-mobile-cards" role="group" aria-label={`فهرست انواع ${catalog.label}`}>
-        {categoryEntries.map(({ category, pricing }) => (
-          <CategoryOverviewCard
-            key={category.id}
-            groupId={groupId}
-            category={category}
-            pricing={pricing}
-          />
-        ))}
       </div>
 
       {categoryGuideLinks[groupId] ? (

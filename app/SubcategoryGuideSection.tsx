@@ -47,7 +47,7 @@ export function SubcategoryGuideSection({
             <section className="subcategory-guide-block">
               <h3>{content.specsTable.heading}</h3>
               <div
-                className="subcategory-spec-table-wrap"
+                className="subcategory-spec-table-wrap scroll-hint-x"
                 tabIndex={0}
                 role="region"
                 aria-label={content.specsTable.heading}

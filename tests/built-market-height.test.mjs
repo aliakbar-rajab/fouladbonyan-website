@@ -132,11 +132,16 @@ test("homepage places market rates under the hero, keeps recovery from shifting 
         assert.ok(before.railWidth >= Math.min(width - 40, 1200), "Status uses the full shell");
         assert.equal(before.scrollWidth, width);
         if (width <= 900) {
-          assert.equal(await page.locator(".overview-table-wrapper").isVisible(), false);
-          assert.equal(await page.locator(".overview-mobile-cards").isVisible(), true);
-          const cardsFit = await page.locator(".overview-card").evaluateAll(cards =>
-            cards.every(card => card.scrollWidth <= card.clientWidth));
-          assert.ok(cardsFit, "Price cards keep values and actions within their bounds");
+          assert.equal(await page.locator(".overview-mobile-cards").count(), 0,
+            "Overview table must not render duplicate mobile card DOM");
+          assert.equal(await page.locator(".overview-table-wrapper").isVisible(), true);
+          assert.equal(await page.locator(".overview-table thead").isVisible(), false,
+            "Narrow overview container must transform into stacked cards and hide thead");
+          const rowsFit = await page.locator(".overview-row").evaluateAll(rows =>
+            rows.length > 0 && rows.every(row =>
+              row.scrollWidth <= row.clientWidth &&
+              row.querySelector(".overview-status-badge")?.checkVisibility() === true));
+          assert.ok(rowsFit, "Stacked overview rows keep values, status badges, and actions within their bounds");
         }
         if (width <= 640) {
           assert.equal(await page.locator("#product-family-select").inputValue(), "");

@@ -35,6 +35,10 @@ test("production output contains required GitHub Pages files", async () => {
       "categories/01-rebar-384.webp",
       "categories/01-rebar-384.avif",
       "categories/01-rebar-240.webp",
+      "textures/dark-chequered-plate.avif",
+      "textures/dark-chequered-plate.webp",
+      "contact-background.avif",
+      "contact-background.webp",
     ].map((path) => access(new URL(`../dist/${path}`, import.meta.url))),
   );
 
@@ -357,6 +361,28 @@ test("F13: responsive images, modern formats (WebP/AVIF), alt text, and preload 
       headersRaw,
       new RegExp(`${dir.replace(/[/*]/g, "\\$&")}\\r?\\n\\s+Cache-Control:\\s*public,\\s*max-age=`),
       `dist/_headers must set Cache-Control for ${dir}`,
+    );
+  }
+
+  // 7. F-18: decorative CSS backgrounds keep both plain url() fallbacks and AVIF-first image-set()
+  const cssAssets = (await readdir(new URL("../dist/assets/", import.meta.url))).filter((file) =>
+    file.endsWith(".css"),
+  );
+  const builtCss = (
+    await Promise.all(cssAssets.map((file) => readDist(`assets/${file}`)))
+  ).join("\n");
+  for (const [fallbackPath, avifPath] of [
+    ["/textures/dark-chequered-plate.webp", "/textures/dark-chequered-plate.avif"],
+    ["/contact-background.webp", "/contact-background.avif"],
+    ["/categories/hero-sheet-1280.webp", "/categories/hero-sheet-1280.avif"],
+  ]) {
+    assert.ok(
+      builtCss.includes(`url(${fallbackPath})`) || builtCss.includes(`url("${fallbackPath}")`),
+      `built CSS must retain plain url() fallback for ${fallbackPath}`,
+    );
+    assert.ok(
+      builtCss.includes(avifPath),
+      `built CSS must include AVIF image-set() candidate ${avifPath}`,
     );
   }
 });

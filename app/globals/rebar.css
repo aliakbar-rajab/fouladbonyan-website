@@ -1116,7 +1116,13 @@
   }
 
   .table-scroll {
+    display: block;
     overflow-x: visible;
+  }
+
+  .table-scroll::before,
+  .table-scroll::after {
+    display: none;
   }
 
   .rebar-price-table {
@@ -1455,6 +1461,8 @@
 }
 
 .subcategory-guide-card {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 56rem;
   overflow: clip;
   min-width: 0;
   max-width: 100%;
@@ -1522,6 +1530,8 @@
 }
 
 .subcategory-spec-table-wrap {
+  --scroll-surface: var(--white);
+  contain: layout style;
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid #dcdfe6;
@@ -1530,7 +1540,8 @@
 
 .subcategory-spec-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.88rem;
   text-align: start;
 }
@@ -1559,7 +1570,30 @@
   white-space: nowrap;
 }
 
+.subcategory-spec-table thead th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 3;
+  background: #232730;
+  border-inline-end: 1px solid rgb(255 255 255 / 14%);
+}
+
+.subcategory-spec-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--white);
+  border-inline-end: 1px solid #dcdfe6;
+  color: #1f2229;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 .subcategory-spec-table tbody tr:nth-child(even) {
+  background: #f6f7f9;
+}
+
+.subcategory-spec-table tbody tr:nth-child(even) th {
   background: #f6f7f9;
 }
 

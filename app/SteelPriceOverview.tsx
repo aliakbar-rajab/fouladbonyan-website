@@ -1,6 +1,6 @@
 import { QUOTE_FORM_HREF } from "./site-route";
 import { subcategoryHref, type ProductGroupId } from "./category-meta";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   buildFallbackOverviews,
   loadOverviewSummaries,
@@ -98,18 +98,15 @@ function OverviewQuickLinks({
 }
 
 /**
- * What an item with no price ranges reads.
- *
- * Before the snapshot arrives nothing is known either way, so the reader is
- * not yet told to phone. The table applied that guard and the cards did not,
- * so the two shells of this component showed different text for the same
- * empty data while the page was still loading.
+ * What an item with no price ranges reads. Before the snapshot arrives nothing
+ * is known either way, so the reader is not yet told to phone.
  */
 function emptyPriceText(loaded: boolean) {
   return loaded ? PRICE_UNAVAILABLE_TEXT : PRICE_PENDING_TEXT;
 }
 
 export function SteelPriceOverview() {
+  const captionId = useId();
   const initialSummaries = loadOverviewSummaries.getCached();
   const [summaries, setSummaries] = useState<CategoryPriceOverview[]>(
     () => initialSummaries ?? buildFallbackOverviews(),
@@ -151,15 +148,15 @@ export function SteelPriceOverview() {
       </div>
 
       <div
-        className="overview-table-wrapper"
+        className="overview-table-wrapper scroll-hint-x"
         tabIndex={0}
         role="region"
-        aria-label="جدول خلاصه قیمت روز آهن و مقاطع فولادی"
+        aria-labelledby={captionId}
       >
-        <table
-          className="overview-table"
-          aria-label="جدول خلاصه قیمت روز آهن و مقاطع فولادی"
-        >
+        <table className="overview-table">
+          <caption id={captionId} className="sr-only">
+            جدول خلاصه قیمت روز آهن و مقاطع فولادی
+          </caption>
           <thead>
             <tr>
               <th scope="col">گروه محصول</th>
@@ -177,7 +174,7 @@ export function SteelPriceOverview() {
               const movement = presentPriceMovement(item.status, item.percent);
               return (
                 <tr key={item.id} className="overview-row">
-                  <td className="overview-cell-group">
+                  <th scope="row" className="overview-cell-group">
                     <a
                       href={targetHref}
                       className="overview-group-link"
@@ -198,7 +195,7 @@ export function SteelPriceOverview() {
                       </picture>
                       <strong>قیمت {item.label}</strong>
                     </a>
-                  </td>
+                  </th>
                   <td className="overview-cell-types">
                     <OverviewQuickLinks groupId={item.id} label={item.label} />
                   </td>
@@ -255,60 +252,6 @@ export function SteelPriceOverview() {
             })}
           </tbody>
         </table>
-      </div>
-
-      <div className="overview-mobile-cards" role="group" aria-label="فهرست خلاصه قیمت‌ها">
-        {summaries.map((item) => {
-          const thumbs = getThumbnailSources(item.image);
-          const targetHref = overviewFlagshipHref(item.id);
-          return (
-            <article key={item.id} className="overview-card">
-              <div className="overview-card-header">
-                <picture className="overview-card-thumb-picture">
-                  <source type="image/avif" srcSet={thumbs.avif} />
-                  <source type="image/webp" srcSet={thumbs.webp} />
-                  <img
-                    src={thumbs.jpg}
-                    alt=""
-                    width="48"
-                    height="48"
-                    loading="lazy"
-                    decoding="async"
-                    className="overview-card-thumb"
-                  />
-                </picture>
-                <div>
-                  <h4>
-                    <a href={targetHref}>قیمت {item.label}</a>
-                  </h4>
-                  <OverviewQuickLinks groupId={item.id} label={item.label} />
-                </div>
-              </div>
-              <div className="overview-card-details">
-                <div className="overview-card-price">
-                  <small>حدود قیمت:</small>
-                  {item.priceRanges.length ? (
-                    item.priceRanges.map((range) => {
-                      const price = presentPriceRange(range, {
-                        unit: range.unit,
-                      });
-                      return (
-                        <strong key={range.unit}>
-                          {price.text} <span>{price.suffix}</span>
-                        </strong>
-                      );
-                    })
-                  ) : (
-                    <strong>{emptyPriceText(loaded)}</strong>
-                  )}
-                </div>
-                <a href={targetHref} className="overview-card-btn">
-                  مشاهده جدول کامل
-                </a>
-              </div>
-            </article>
-          );
-        })}
       </div>
 
       <div className="overview-footer-card">

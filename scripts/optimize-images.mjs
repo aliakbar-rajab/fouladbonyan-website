@@ -110,11 +110,35 @@ async function processBrandMark() {
     .toFile(resolve(brandDir, "bonyan-foulad-daria-mark-print.avif"));
 }
 
+/*
+ * Decorative CSS backgrounds referenced via `image-set()`. Each WebP stays as
+ * the source and fallback while an AVIF sibling serves browsers that negotiate
+ * image/avif.
+ */
+const publicDir = resolve(import.meta.dirname, "..", "public");
+const BACKGROUND_SOURCES = [
+  { relPath: "textures/dark-chequered-plate.webp", quality: 48 },
+  { relPath: "contact-background.webp", quality: 60 },
+];
+
+async function processBackgroundImages() {
+  for (const { relPath, quality } of BACKGROUND_SOURCES) {
+    const source = resolve(publicDir, relPath);
+    const target = source.replace(/\.webp$/i, ".avif");
+    console.log(`Processing CSS background: ${relPath}`);
+    await sharp(source).avif({ quality, effort: 6 }).toFile(target);
+  }
+}
+
 async function main() {
-  // `npm run images:optimize -- brand` regenerates only the brand mark, without
-  // re-encoding every category photo.
+  // `npm run images:optimize -- brand` regenerates only the brand mark, and
+  // `-- backgrounds` regenerates only the CSS background AVIFs.
   if (process.argv[2] === "brand") {
     await processBrandMark();
+    return;
+  }
+  if (process.argv[2] === "backgrounds") {
+    await processBackgroundImages();
     return;
   }
 
@@ -149,6 +173,7 @@ async function main() {
   }
 
   await processBrandMark();
+  await processBackgroundImages();
 
   console.log("Image optimization complete!");
 }

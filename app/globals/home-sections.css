@@ -231,31 +231,44 @@
 
 .overview-table-wrapper {
   overflow-x: auto;
+  container-type: inline-size;
+  container-name: overview-table;
+}
+
+@supports (container-type: scroll-state) {
+  .overview-table-wrapper {
+    container-type: inline-size scroll-state;
+  }
 }
 
 .overview-table {
+  --label-price: "حدود قیمت روز";
+  --label-unit: "واحد";
   width: 100%;
   min-width: 800px;
   border-collapse: collapse;
   text-align: start;
 }
 
-.overview-table th {
+.overview-table thead th {
   padding: 1.1rem 1rem;
   background: #232326;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   white-space: nowrap;
 }
 
+.overview-table tbody th,
 .overview-table td {
   padding: 1.1rem 1rem;
+  background: transparent;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   color: #d1d2d6;
   font-size: 0.92rem;
+  font-weight: 400;
   vertical-align: middle;
 }
 
-.overview-table tbody tr:last-child td {
+.overview-table tbody tr:last-child > :is(th, td) {
   border-bottom: 0;
 }
 
@@ -289,8 +302,7 @@
   }
 }
 
-.overview-thumb-picture,
-.overview-card-thumb-picture {
+.overview-thumb-picture {
   display: inline-flex;
   flex-shrink: 0;
 }
@@ -388,10 +400,6 @@
   .overview-action-link {
     transition: background-color 0.2s ease, color 0.2s ease, translate 0.2s ease;
   }
-}
-
-.overview-mobile-cards {
-  display: none;
 }
 
 .overview-footer-card {
@@ -530,112 +538,141 @@
 
 /* Responsive overrides for this module's own rules. */
 
-@media (max-width: 900px) {
-  .steel-price-overview {
-    padding: 1.25rem;
+/*
+ * Single semantic table transforms into a responsive card grid when its own
+ * container is narrower than the desktop column layout. No duplicate DOM.
+ */
+@container overview-table (width < 52rem) {
+  .overview-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
   }
 
-  .overview-table-wrapper {
+  .overview-table thead {
     display: none;
   }
 
-  .overview-mobile-cards {
+  .overview-table tbody {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.85rem;
   }
 
-  .overview-card {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+  .overview-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr auto;
+    align-content: start;
+    gap: 0.65rem 0.75rem;
     min-width: 0;
     padding: 1rem;
+    border: 1px solid rgb(255 255 255 / 10%);
     border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-  .overview-card-header {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
+    background: rgb(255 255 255 / 4%);
   }
 
-  .overview-card-thumb {
-    border-radius: 8px;
-    object-fit: cover;
-  }
-
-  .overview-card-header h4 {
-    margin: 0;
-    font-size: 1rem;
-  }
-
-  .overview-card-header h4 a {
-    min-height: 2.75rem;
-    display: inline-flex;
-    align-items: center;
-    color: var(--brand-yellow);
-  }
-
-  .overview-card-header p {
-    margin: 0;
-    font-size: 0.82rem;
-    color: #a0a1a8;
-  }
-
-  .overview-card-details {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-  }
-
-  .overview-card-price small {
+  .overview-table .overview-row > :is(th, td) {
     display: block;
-    font-size: 0.8rem;
-    color: #8c8d94;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
   }
 
-  .overview-card-price strong {
+  .overview-cell-group {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .overview-group-link {
+    max-width: 100%;
+  }
+
+  .overview-group-link strong {
+    overflow-wrap: anywhere;
+  }
+
+  .overview-cell-status {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    justify-self: end;
+  }
+
+  .overview-table .overview-row > .overview-cell-types {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-width: 0;
+    max-width: none;
+    padding-bottom: 0.7rem;
+    border-bottom: 1px solid rgb(255 255 255 / 7%);
+  }
+
+  .overview-cell-price {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: start;
+  }
+
+  .overview-cell-price::before {
+    content: var(--label-price);
     display: block;
-    color: #fff;
-    font-size: 0.92rem;
+    margin-bottom: 0.2rem;
+    color: #9ea9ae;
+    font-size: 0.76rem;
+    font-weight: 600;
   }
 
-  .overview-card-price strong + strong {
-    margin-top: 0.3rem;
+  .overview-cell-price .price-range {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
-  .overview-card-price span {
-    font-size: 0.8rem;
-    color: #8c8d94;
-    margin-inline-start: 0.25rem;
+  .overview-cell-unit {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: start;
+    justify-self: end;
+    text-align: end;
   }
 
-  .overview-card-btn {
-    display: inline-flex;
-    min-height: 2.75rem;
-    align-items: center;
-    padding: 0.45rem 0.75rem;
-    border-radius: 6px;
-    background: rgba(246, 181, 0, 0.15);
-    font-size: 0.8rem;
-    font-weight: 800;
+  .overview-cell-unit::before {
+    content: var(--label-unit);
+    display: block;
+    margin-bottom: 0.2rem;
+    color: #9ea9ae;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+
+  .overview-cell-action {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+
+  .overview-action-link {
+    width: 100%;
     justify-content: center;
-    flex: 1 0 100%;
+    border-radius: 8px;
+    background: rgb(246 181 0 / 15%);
+  }
 }
+
+@container overview-table (width < 36rem) {
+  .overview-table tbody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .steel-price-overview {
+    padding: 1.25rem;
+  }
 }
 
 @media (max-width: 640px) {
-  .overview-mobile-cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .search-status {
     align-items: flex-start;
     flex-direction: column;

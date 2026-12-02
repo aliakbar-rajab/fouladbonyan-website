@@ -14,6 +14,17 @@
   background-size: cover;
 }
 
+@supports (background-image: image-set(url("") type("image/webp"))) {
+  .contact-main {
+    background-image:
+      linear-gradient(90deg, rgb(15 16 18 / 30%), rgb(15 16 18 / 12%)),
+      image-set(
+        url("/contact-background.avif") type("image/avif"),
+        url("/contact-background.webp") type("image/webp")
+      );
+  }
+}
+
 .contact-hero {
   position: relative;
   isolation: isolate;

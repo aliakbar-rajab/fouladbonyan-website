@@ -15,6 +15,8 @@
 }
 
 .guide-table-wrap {
+  --scroll-surface: #f8f8fa;
+  contain: layout style;
   max-width: 100%;
   margin-block: 1.25rem;
   overflow-x: auto;
@@ -29,7 +31,8 @@
 .guide-table {
   width: 100%;
   min-width: 740px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.95rem;
   text-align: start;
 }
@@ -61,6 +64,14 @@
   white-space: nowrap;
 }
 
+.guide-table thead th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 3;
+  background: #2e2e33;
+  border-inline-end: 1px solid rgb(255 255 255 / 14%);
+}
+
 .guide-table tbody tr:last-child th,
 .guide-table tbody tr:last-child td {
   border-bottom: 0;
@@ -71,9 +82,18 @@
 }
 
 .guide-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: #f8f8fa;
+  border-inline-end: 1px solid #d9dbe0;
   color: #252529;
   font-weight: 900;
   white-space: nowrap;
+}
+
+.guide-table tbody tr:nth-child(even) th {
+  background: #f3f3f6;
 }
 
 .guide-table td b {
@@ -189,6 +209,7 @@
 .quick-answer-card {
   display: grid;
   gap: 0.35rem;
+  contain: layout style;
   padding: 1rem;
   border: 1px solid #d9dbe2;
   border-radius: 10px;

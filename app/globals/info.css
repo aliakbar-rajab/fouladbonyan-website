@@ -11,10 +11,25 @@
   position: relative;
   overflow: clip;
   padding-block: clamp(3rem, 7vw, 5.5rem);
-  background:
+  background-image:
     linear-gradient(105deg, rgb(19 20 23 / 94%), rgb(59 59 62 / 70%)),
-    url("/categories/hero-sheet-1280.webp") center / cover;
+    url("/categories/hero-sheet-1280.webp");
+  background-position: center;
+  background-size: cover;
   color: var(--white);
+}
+
+@supports (background-image: image-set(url("") type("image/webp"))) {
+  .info-hero {
+    background-image:
+      linear-gradient(105deg, rgb(19 20 23 / 94%), rgb(59 59 62 / 70%)),
+      image-set(
+        url("/categories/hero-sheet-1280.avif") type("image/avif") 1x,
+        url("/categories/hero-sheet-1680.avif") type("image/avif") 2x,
+        url("/categories/hero-sheet-1280.webp") type("image/webp") 1x,
+        url("/categories/hero-sheet-1680.webp") type("image/webp") 2x
+      );
+  }
 }
 
 .info-hero::after {
@@ -75,6 +90,12 @@
 
 .content-card {
   padding: clamp(1.35rem, 4vw, 2.5rem);
+}
+
+/* Trailing informational and guide cards sit strictly below the initial fold. */
+.info-content > .content-card:nth-child(n + 3) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 24rem;
 }
 
 .content-card h2,

@@ -301,7 +301,7 @@ export function FactoryPriceCardList({
             </header>
 
             <div
-              className="table-scroll"
+              className="table-scroll scroll-hint-x"
               tabIndex={0}
               role="region"
               aria-labelledby={captionId}

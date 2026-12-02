@@ -21,7 +21,12 @@ export function GuideTableWrap({
   children: ReactNode;
 }) {
   return (
-    <div className="guide-table-wrap" tabIndex={0} role="region" aria-label={label}>
+    <div
+      className="guide-table-wrap scroll-hint-x"
+      tabIndex={0}
+      role="region"
+      aria-label={label}
+    >
       {children}
     </div>
   );

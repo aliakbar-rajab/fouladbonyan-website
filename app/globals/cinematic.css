@@ -383,6 +383,20 @@ body {
   pointer-events: none;
 }
 
+@supports (background-image: image-set(url("") type("image/webp"))) {
+  .prices::before {
+    background-image:
+      radial-gradient(circle at 50% 16%, rgb(11 15 18 / 85%) 0%, transparent 40rem),
+      radial-gradient(circle at 80% 15%, rgb(255 215 100 / 18%), transparent 34rem),
+      radial-gradient(circle at 20% 40%, rgb(80 120 150 / 16%), transparent 38rem),
+      linear-gradient(135deg, rgb(16 21 25 / 30%), rgb(11 15 18 / 50%)),
+      image-set(
+        url("/textures/dark-chequered-plate.avif") type("image/avif"),
+        url("/textures/dark-chequered-plate.webp") type("image/webp")
+      );
+  }
+}
+
 .prices .section-heading h2 {
   color: #f3f5f6;
 }
@@ -445,6 +459,7 @@ body {
   min-width: 0;
   display: grid;
   grid-template-rows: auto 1fr;
+  contain: layout style;
   isolation: isolate;
   overflow: clip;
   border: 1px solid rgb(255 255 255 / 14%);
@@ -668,6 +683,8 @@ body {
 }
 
 .overview-table-wrapper {
+  --scroll-shadow-color: rgb(0 0 0 / 48%);
+  --scroll-surface: #0b0f12;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -682,13 +699,14 @@ body {
   background: rgb(255 255 255 / 3%);
 }
 
-.overview-table th {
+.overview-table thead th {
   border-bottom-color: rgb(255 255 255 / 9%);
   color: #929da3;
   font-size: 0.8rem;
   font-weight: 650;
 }
 
+.overview-table tbody th,
 .overview-table td {
   border-bottom-color: rgb(255 255 255 / 7%);
 }
@@ -712,8 +730,7 @@ body {
   color: #9ba6ab;
 }
 
-.overview-thumb,
-.overview-card-thumb {
+.overview-thumb {
   border-color: rgb(255 255 255 / 10%);
   filter: saturate(0.75);
 }
@@ -732,6 +749,30 @@ body {
 @media (prefers-reduced-motion: no-preference) {
   .overview-action-link:hover {
     translate: 0 -1px;
+  }
+}
+
+@container overview-table (width < 52rem) {
+  .overview-row {
+    border-color: rgb(255 255 255 / 10%);
+    background: rgb(255 255 255 / 4%);
+  }
+
+  .overview-row:hover {
+    border-color: rgb(246 181 0 / 32%);
+    background: rgb(255 255 255 / 6%);
+  }
+
+  .overview-action-link {
+    border: 1px solid rgb(246 181 0 / 28%);
+    background: rgb(246 181 0 / 15%);
+    color: var(--bronze-300);
+  }
+
+  .overview-action-link:hover {
+    border-color: var(--brand-yellow);
+    background: var(--brand-yellow);
+    color: var(--ink);
   }
 }
 
@@ -779,22 +820,6 @@ body {
   border-color: rgb(255 255 255 / 14%);
   background: rgb(255 255 255 / 4%);
   color: #eef1f2;
-}
-
-.overview-card {
-  border-color: rgb(255 255 255 / 10%);
-  background: rgb(255 255 255 / 4%);
-  color: #fff;
-}
-
-.overview-card p,
-.overview-card-price small,
-.overview-card-price span {
-  color: #9ea9ae;
-}
-
-.overview-card-btn {
-  color: var(--bronze-300);
 }
 
 /* Full product catalogs ------------------------------------------------- */
@@ -1097,6 +1122,8 @@ body {
   position: relative;
   isolation: isolate;
   overflow: clip;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 34rem;
   padding-block: clamp(3.5rem, 5.5vw, 5.5rem);
 }
 
@@ -1899,6 +1926,8 @@ body {
   .market-price-updated,
   .market-price-updated b,
   .overview-header-info p,
+  .overview-cell-price::before,
+  .overview-cell-unit::before,
   .category-card small,
   .quote-desc,
   .quote-feature-text span,

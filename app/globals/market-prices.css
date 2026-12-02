@@ -146,6 +146,7 @@
   min-width: 0;
   display: grid;
   align-content: start;
+  contain: layout style;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   border-top: 4px solid var(--brand-yellow);
