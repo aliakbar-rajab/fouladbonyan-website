@@ -4,16 +4,37 @@ import test, { afterEach } from "node:test";
 import { setupDomEnv } from "./helpers/dom-env.mjs";
 
 const dom = setupDomEnv({ url: "https://example.test/" });
-dom.window.matchMedia = (query) => ({
-  media: query,
-  matches: false,
-  onchange: null,
-  addEventListener: () => {},
-  removeEventListener: () => {},
-  addListener: () => {},
-  removeListener: () => {},
-  dispatchEvent: () => false,
-});
+const mediaListeners = new Map();
+let mobileViewportMatches = false;
+dom.window.matchMedia = (query) => {
+  const isMobileQuery = query === "(max-width: 900px)";
+  return {
+    media: query,
+    get matches() {
+      return isMobileQuery ? mobileViewportMatches : false;
+    },
+    onchange: null,
+    addEventListener: (_type, listener) => {
+      if (!mediaListeners.has(query)) mediaListeners.set(query, new Set());
+      mediaListeners.get(query).add(listener);
+    },
+    removeEventListener: (_type, listener) => {
+      mediaListeners.get(query)?.delete(listener);
+    },
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  };
+};
+
+function setMobileViewportMatches(matches) {
+  mobileViewportMatches = matches;
+  const listeners = mediaListeners.get("(max-width: 900px)");
+  if (!listeners) return;
+  for (const listener of [...listeners]) {
+    listener({ matches, media: "(max-width: 900px)" });
+  }
+}
 
 const { act, cleanup, render, screen, waitFor } = await import(
   "@testing-library/react"
@@ -64,6 +85,8 @@ afterEach(() => {
   window.sessionStorage.clear();
   resetCatalogFilterHandoffCache();
   window.history.replaceState({}, "", "/");
+  mobileViewportMatches = false;
+  document.body.style.overflow = "";
 });
 
 function dispatchClick(element) {
@@ -272,4 +295,98 @@ test("switching groups in a primed MegaMenu does not download the full catalog s
   } finally {
     resetCatalogReader();
   }
+});
+
+test("desktop MegaMenu exposes native popover markup, marks the current home route, and falls back to Escape + focus return when Popover is absent", async () => {
+  addRoot();
+  renderPage();
+  await settle();
+
+  const homeLink = document.querySelector('#primary-navigation a[href="/"]');
+  assert.equal(
+    homeLink?.getAttribute("aria-current"),
+    "page",
+    "homepage primary nav link must carry aria-current='page'",
+  );
+
+  const trigger = screen.getByRole("button", { name: "قیمت روز محصولات" });
+  const panel = document.getElementById("product-navigation");
+  assert.ok(panel, "expected desktop #product-navigation panel");
+  assert.equal(trigger.getAttribute("popovertarget"), "product-navigation");
+  assert.equal(panel.getAttribute("popover"), "auto");
+  assert.equal(trigger.getAttribute("aria-expanded"), "false");
+
+  const user = userEvent.setup({ document });
+  await user.click(trigger);
+  assert.equal(trigger.getAttribute("aria-expanded"), "true");
+  assert.equal(panel.dataset.popoverOpen, "true");
+
+  const firstLink = panel.querySelector("a");
+  assert.ok(firstLink);
+  firstLink.focus();
+  await user.keyboard("{Escape}");
+  assert.equal(trigger.getAttribute("aria-expanded"), "false");
+  assert.equal(
+    document.activeElement,
+    trigger,
+    "Escape fallback must return focus to the MegaMenu trigger",
+  );
+});
+
+test("mobile navigation drawer uses modal <dialog> without mutating body overflow and auto-closes across the 900px breakpoint", async () => {
+  mobileViewportMatches = true;
+  addRoot();
+  renderPage();
+  await settle();
+
+  const dialog = document.getElementById("mobile-navigation-drawer");
+  assert.ok(dialog, "expected native <dialog id='mobile-navigation-drawer'>");
+  assert.equal(dialog.tagName, "DIALOG");
+  assert.equal(dialog.getAttribute("closedby"), "any");
+
+  let showModalCalls = 0;
+  let closeCalls = 0;
+  dialog.showModal = function showModal() {
+    showModalCalls += 1;
+    this.setAttribute("open", "");
+  };
+  dialog.close = function close() {
+    closeCalls += 1;
+    this.removeAttribute("open");
+    this.dispatchEvent(new window.Event("close"));
+  };
+
+  const toggle = screen.getByRole("button", { name: "فهرست اصلی" });
+  assert.equal(toggle.getAttribute("aria-controls"), "mobile-navigation-drawer");
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+
+  const user = userEvent.setup({ document });
+  await user.click(toggle);
+
+  assert.equal(showModalCalls, 1, "opening mobile nav must invoke dialog.showModal()");
+  assert.equal(toggle.getAttribute("aria-expanded"), "true");
+  assert.equal(
+    document.body.style.overflow,
+    "",
+    "opening the modal dialog must not mutate document.body.style.overflow",
+  );
+
+  // Desktop and mobile navs must never share duplicate IDs while the drawer is open.
+  assert.equal(document.querySelectorAll("#primary-navigation").length, 1);
+  assert.equal(document.querySelectorAll("#product-navigation").length, 1);
+  const mobilePanel = document.getElementById("mobile-product-navigation");
+  assert.ok(mobilePanel, "expected distinct mobile inline products panel inside drawer");
+  assert.equal(
+    mobilePanel.hasAttribute("popover"),
+    false,
+    "mobile drawer products disclosure must remain inline rather than a nested popover",
+  );
+
+  // Resizing past 900px must close the dialog cleanly without leaving any lock.
+  await act(async () => {
+    setMobileViewportMatches(false);
+  });
+  assert.equal(closeCalls, 1, "crossing above 900px must close the modal dialog");
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(document.body.style.overflow, "");
 });

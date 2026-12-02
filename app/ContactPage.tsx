@@ -46,10 +46,11 @@ export default function ContactPage() {
 
       <SiteHeader
         brandHref="/"
-        renderNav={({ closeMobileNav }) => (
+        renderNav={({ mobileOpen, closeMobileNav }) => (
           <MegaMenu
             onMobileClose={closeMobileNav}
             currentHref={siteRoutePath(route)}
+            inMobileDrawer={mobileOpen}
           />
         )}
       />

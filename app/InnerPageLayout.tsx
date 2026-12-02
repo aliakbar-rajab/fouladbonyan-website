@@ -61,8 +61,12 @@ export function InnerPageLayout({
       </a>
       <SiteHeader
         brandHref="/"
-        renderNav={({ closeMobileNav }) => (
-          <MegaMenu onMobileClose={closeMobileNav} currentHref={currentHref} />
+        renderNav={({ mobileOpen, closeMobileNav }) => (
+          <MegaMenu
+            onMobileClose={closeMobileNav}
+            currentHref={currentHref}
+            inMobileDrawer={mobileOpen}
+          />
         )}
       />
       <main id="main-content" className="info-main">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { writeCatalogFilterHandoff } from "./page-load-handoff";
 import { localizeCatalogValue } from "./catalog-presentation";
 import {
@@ -11,6 +11,23 @@ import { loadMenuGroup } from "./catalog-reader";
 import { CatalogLoadMessage } from "./site-ui";
 import { ChevronDownIcon } from "./icons";
 import { useCatalogData } from "./use-catalog-data";
+
+const MOBILE_NAV_MEDIA = "(max-width: 900px)";
+
+function supportsNativePopover(): boolean {
+  return (
+    typeof HTMLElement !== "undefined" &&
+    Object.hasOwn(HTMLElement.prototype, "popover")
+  );
+}
+
+function supportsAnchorPositionArea(): boolean {
+  return (
+    typeof CSS !== "undefined" &&
+    typeof CSS.supports === "function" &&
+    CSS.supports("position-area", "block-end")
+  );
+}
 
 /*
  * Driven by the small menu payload (see catalog-reader.ts), never by the price
@@ -108,6 +125,7 @@ type MegaMenuProps = {
   onMobileClose: () => void;
   activeGroup?: ProductGroupId;
   currentHref?: string;
+  inMobileDrawer?: boolean;
 };
 
 /*
@@ -129,6 +147,7 @@ export function MegaMenu({
   onMobileClose,
   activeGroup = "rebar",
   currentHref,
+  inMobileDrawer = false,
 }: MegaMenuProps) {
   const [productsOpen, setProductsOpen] = useState(false);
   const [megaProduct, setMegaProduct] = useState<ProductGroupId>(
@@ -148,9 +167,94 @@ export function MegaMenu({
 
   const productMenuRef = useRef<HTMLDivElement>(null);
   const productTriggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
+  const navId = inMobileDrawer
+    ? "mobile-primary-navigation"
+    : "primary-navigation";
+  const panelId = inMobileDrawer
+    ? "mobile-product-navigation"
+    : "product-navigation";
+
+  const closeProductsPanel = useCallback(() => {
+    const panel = popoverRef.current;
+    if (
+      !inMobileDrawer &&
+      panel &&
+      supportsNativePopover() &&
+      typeof panel.hidePopover === "function"
+    ) {
+      try {
+        if (panel.matches(":popover-open")) {
+          panel.hidePopover();
+        }
+      } catch {
+        // Ignore if the popover is already hidden.
+      }
+    }
+    setProductsOpen(false);
+  }, [inMobileDrawer]);
+
+  // Listen to native Popover API `toggle` events on desktop so browser-managed
+  // light-dismiss, Escape dismissal, focus restoration, and `popoverTarget`
+  // invocations stay synced with React state (`aria-expanded`, active group).
   useEffect(() => {
-    if (!productsOpen) return undefined;
+    if (inMobileDrawer || !supportsNativePopover()) return undefined;
+    const panel = popoverRef.current;
+    if (!panel) return undefined;
+
+    const handleToggle = (event: Event) => {
+      const nextOpen = (event as ToggleEvent).newState === "open";
+      if (nextOpen) {
+        setMegaProduct(activeGroup);
+        // Fallback vertical alignment when Popover is supported but CSS Anchor
+        // Positioning (`position-area`) is not (e.g. Firefox).
+        const trigger = productTriggerRef.current;
+        if (trigger && !supportsAnchorPositionArea()) {
+          const rect = trigger.getBoundingClientRect();
+          panel.style.setProperty(
+            "--mega-fallback-top",
+            `${Math.max(0, Math.round(rect.bottom + 6))}px`,
+          );
+        }
+      }
+      setProductsOpen(nextOpen);
+    };
+
+    panel.addEventListener("toggle", handleToggle);
+    return () => {
+      panel.removeEventListener("toggle", handleToggle);
+    };
+  }, [inMobileDrawer, activeGroup]);
+
+  // Close an open desktop popover if the viewport shrinks into the mobile
+  // breakpoint so top-layer state never drifts behind the hidden desktop bar.
+  useEffect(() => {
+    if (
+      inMobileDrawer ||
+      !productsOpen ||
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return undefined;
+    }
+
+    const mediaQuery = window.matchMedia(MOBILE_NAV_MEDIA);
+    const handleBreakpointChange = (event: MediaQueryListEvent) => {
+      if (event.matches) closeProductsPanel();
+    };
+    mediaQuery.addEventListener("change", handleBreakpointChange);
+    return () => {
+      mediaQuery.removeEventListener("change", handleBreakpointChange);
+    };
+  }, [inMobileDrawer, productsOpen, closeProductsPanel]);
+
+  // Fallback outside-click and Escape handling ONLY for environments lacking
+  // native Popover API support (legacy browsers and jsdom).
+  useEffect(() => {
+    if (inMobileDrawer || !productsOpen || supportsNativePopover()) {
+      return undefined;
+    }
 
     const closeOnOutsideClick = (event: MouseEvent) => {
       if (!productMenuRef.current?.contains(event.target as Node)) {
@@ -159,10 +263,6 @@ export function MegaMenu({
     };
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      // The panel is about to be hidden. If focus is still inside it, it would
-      // land on <body> and the keyboard user would lose their place, so hand it
-      // back to the trigger -- but only then, since this listener is on the
-      // document and Escape may well have been pressed somewhere else.
       const focusWasInsideMenu = productMenuRef.current?.contains(
         document.activeElement,
       );
@@ -176,10 +276,31 @@ export function MegaMenu({
       document.removeEventListener("pointerdown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [productsOpen]);
+  }, [inMobileDrawer, productsOpen]);
+
+  const handleTriggerClick = () => {
+    if (!inMobileDrawer && supportsNativePopover()) {
+      // Native `popoverTarget` toggles the popover; `toggle` syncs state.
+      return;
+    }
+    const nextOpen = !productsOpen;
+    if (nextOpen) {
+      setMegaProduct(activeGroup);
+      const panel = popoverRef.current;
+      const trigger = productTriggerRef.current;
+      if (!inMobileDrawer && panel && trigger && !supportsAnchorPositionArea()) {
+        const rect = trigger.getBoundingClientRect();
+        panel.style.setProperty(
+          "--mega-fallback-top",
+          `${Math.max(0, Math.round(rect.bottom + 6))}px`,
+        );
+      }
+    }
+    setProductsOpen(nextOpen);
+  };
 
   return (
-    <nav className="primary-nav" id="primary-navigation" aria-label="فهرست اصلی">
+    <nav className="primary-nav" id={navId} aria-label="فهرست اصلی">
       {navLinksBeforeProducts.map((link) => (
         <a
           key={link.href}
@@ -194,26 +315,29 @@ export function MegaMenu({
         <button
           type="button"
           ref={productTriggerRef}
+          className="products-menu-trigger"
+          popoverTarget={inMobileDrawer ? undefined : panelId}
           aria-expanded={productsOpen}
-          aria-controls="product-navigation"
-          onClick={() => {
-            const nextOpen = !productsOpen;
-            if (nextOpen) setMegaProduct(activeGroup);
-            setProductsOpen(nextOpen);
-          }}
+          aria-controls={panelId}
+          onClick={handleTriggerClick}
         >
           قیمت روز محصولات
           <ChevronDownIcon />
         </button>
         <div
-          id="product-navigation"
+          id={panelId}
+          ref={popoverRef}
+          popover={inMobileDrawer ? undefined : "auto"}
           className="product-dropdown rebar-mega-menu"
-          hidden={!productsOpen}
+          hidden={inMobileDrawer ? !productsOpen : undefined}
+          data-popover-open={
+            !inMobileDrawer && productsOpen ? "true" : undefined
+          }
         >
           <MegaMenuSections
             groupId={shownProduct}
             onFilterNavigate={() => {
-              setProductsOpen(false);
+              closeProductsPanel();
               onMobileClose();
             }}
           />
@@ -253,12 +377,10 @@ export function MegaMenu({
                 >
                   {`قیمت ${group.label}`}
                 </a>
-
               ))}
             </div>
           </section>
         </div>
-
       </div>
       {navLinksAfterProducts.map((link) => (
         <a

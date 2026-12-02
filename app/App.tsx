@@ -70,10 +70,12 @@ export default function App({
 
       <SiteHeader
         brandHref={workspace.brandHref}
-        renderNav={({ closeMobileNav }) => (
+        renderNav={({ mobileOpen, closeMobileNav }) => (
           <MegaMenu
             onMobileClose={closeMobileNav}
             activeGroup={workspace.activeGroup}
+            currentHref={workspace.isCategoryRoute ? undefined : "/"}
+            inMobileDrawer={mobileOpen}
           />
         )}
       />

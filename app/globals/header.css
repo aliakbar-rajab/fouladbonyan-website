@@ -363,7 +363,8 @@
 
 /* The header's own focus ring: base.css uses a dark gold that dies on black. */
 .site-header :focus-visible,
-.header-nav :focus-visible {
+.header-nav :focus-visible,
+.mobile-nav-drawer :focus-visible {
   outline: 3px solid var(--brand-yellow);
   outline-offset: 2px;
 }
@@ -376,13 +377,8 @@
 }
 
 .product-dropdown.rebar-mega-menu {
-  position: absolute;
-  z-index: 20;
-  inset-block-start: calc(100% + 0.35rem);
-  inset-inline-start: -4rem;
   width: min(1040px, calc(100vw - 2rem));
-  max-height: min(30rem, calc(100vh - 9rem));
-  display: grid;
+  max-height: min(30rem, calc(100dvh - 8rem));
   grid-template-columns:
     minmax(12.5rem, 1.15fr)
     minmax(9.5rem, 0.85fr)
@@ -392,13 +388,109 @@
   align-items: stretch;
   gap: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0;
+  border: 0;
   border-top: 3px solid var(--brand-yellow);
   border-radius: 0 0 14px 14px;
   background: rgba(255, 255, 255, 0.97);
+  color: var(--ink);
   -webkit-backdrop-filter: var(--glass-blur-lg);
   backdrop-filter: var(--glass-blur-lg);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+}
+
+/*
+ * Desktop mega menu uses the native Popover API (`popover="auto"`) for
+ * top-layer stacking, light-dismiss, Escape dismissal, and focus return.
+ * `display: grid` is scoped to `:popover-open` so the closed UA state stays
+ * hidden; top-layer entry/exit transitions use `@starting-style` +
+ * `transition-behavior: allow-discrete` + `overlay`.
+ */
+.product-dropdown.rebar-mega-menu[popover] {
+  opacity: 0;
+  transition-property: opacity, translate, display, overlay;
+  transition-duration: 0.2s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .product-dropdown.rebar-mega-menu[popover] {
+    translate: 0 -0.4rem;
+  }
+}
+
+.product-dropdown.rebar-mega-menu[popover]:popover-open {
+  display: grid;
+  opacity: 1;
+}
+
+@starting-style {
+  .product-dropdown.rebar-mega-menu[popover]:popover-open {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .product-dropdown.rebar-mega-menu[popover]:popover-open {
+    translate: 0 0;
+  }
+
+  @starting-style {
+    .product-dropdown.rebar-mega-menu[popover]:popover-open {
+      translate: 0 -0.4rem;
+    }
+  }
+}
+
+/*
+ * Viewport-aware CSS Anchor Positioning gated behind `@supports` so browsers
+ * without `position-area` (e.g. Firefox) never reset `inset`/`margin` into a
+ * stranded (0, 0) box and instead use the fixed centered fallback below.
+ */
+@supports (position-area: block-end) {
+  .products-menu-trigger {
+    anchor-name: --mega-menu-trigger;
+  }
+
+  .product-dropdown.rebar-mega-menu[popover] {
+    position-anchor: --mega-menu-trigger;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-inline, block-end span-all, flip-block, flip-block flip-inline;
+    inset: auto;
+    margin: 0;
+    margin-block-start: 0.35rem;
+  }
+}
+
+@supports not (position-area: block-end) {
+  .product-dropdown.rebar-mega-menu[popover] {
+    position: fixed;
+    inset-block-start: var(--mega-fallback-top, var(--header-total-h));
+    inset-block-end: auto;
+    inset-inline: 0;
+    margin-inline: auto;
+    margin-block: 0;
+  }
+}
+
+@supports not selector(:popover-open) {
+  .product-dropdown.rebar-mega-menu[popover] {
+    display: none;
+    position: fixed;
+    z-index: 200;
+    inset-block-start: var(--mega-fallback-top, var(--header-total-h));
+    inset-block-end: auto;
+    inset-inline: 0;
+    margin-inline: auto;
+    margin-block: 0;
+    opacity: 1;
+  }
+
+  .product-dropdown.rebar-mega-menu[popover][data-popover-open="true"] {
+    display: grid;
+  }
 }
 
 .rebar-mega-menu section {
@@ -497,6 +589,220 @@
   font-weight: 900;
 }
 
+/* Mobile navigation modal dialog ----------------------------------------- */
+
+/*
+ * Native modal `<dialog>` drawer opened via `showModal()` on viewports <= 900px.
+ * `display` is scoped strictly to `[open]` so the closed UA state is preserved.
+ * Scroll containment uses `overscroll-behavior: contain` on both `dialog:modal`
+ * and `dialog::backdrop` (with `overflow: hidden` so the backdrop becomes a
+ * non-scrollable scroll container) instead of locking `body` overflow.
+ */
+dialog.mobile-nav-drawer {
+  inset-block: 0;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  width: min(23rem, 86dvw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-end: 1px solid var(--header-gold-line);
+  background: var(--header-nav-bg);
+  color: var(--header-ink);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
+  backdrop-filter: var(--glass-blur-lg);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 55%);
+  overflow-x: hidden;
+  overflow-y: auto;
+  opacity: 0;
+  transition-property: opacity, translate, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.mobile-nav-drawer {
+    translate: 100% 0;
+  }
+
+  dialog.mobile-nav-drawer:dir(ltr) {
+    translate: -100% 0;
+  }
+}
+
+dialog.mobile-nav-drawer[open] {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.mobile-nav-drawer[open] {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.mobile-nav-drawer[open] {
+    translate: 0 0;
+  }
+
+  @starting-style {
+    dialog.mobile-nav-drawer[open] {
+      translate: 100% 0;
+    }
+
+    dialog.mobile-nav-drawer[open]:dir(ltr) {
+      translate: -100% 0;
+    }
+  }
+}
+
+dialog.mobile-nav-drawer:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.mobile-nav-drawer::backdrop {
+  background-color: rgb(0 0 0 / 0);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.mobile-nav-drawer[open]::backdrop {
+  background-color: rgb(0 0 0 / 64%);
+}
+
+@starting-style {
+  dialog.mobile-nav-drawer[open]::backdrop {
+    background-color: rgb(0 0 0 / 0);
+  }
+}
+
+.mobile-nav-drawer-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: var(--header-bar-h);
+  padding-inline: 1rem;
+  border-bottom: 1px solid var(--header-gold-line);
+  background: rgb(9 9 12 / 96%);
+}
+
+.mobile-nav-drawer-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--header-ink);
+}
+
+.mobile-nav-close {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 11px;
+  background: rgb(30 28 26 / 65%);
+  color: var(--header-ink);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.mobile-nav-close:hover {
+  border-color: var(--header-gold-line);
+  background: rgb(246 181 0 / 16%);
+  color: var(--brand-yellow);
+}
+
+.mobile-nav-drawer-body {
+  display: grid;
+  align-content: start;
+  gap: 0.85rem;
+  padding: 0.5rem 1rem calc(1.15rem + env(safe-area-inset-bottom, 0px));
+}
+
+.mobile-nav-drawer .primary-nav {
+  display: grid;
+  gap: 0;
+}
+
+.mobile-nav-drawer .primary-nav > a,
+.mobile-nav-drawer .products-menu > button {
+  width: 100%;
+  min-height: 3rem;
+  justify-content: flex-start;
+  padding-inline: 0.7rem;
+  border-radius: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  font-size: 1rem;
+}
+
+.mobile-nav-drawer .products-menu {
+  display: block;
+}
+
+.mobile-nav-drawer-actions {
+  width: 100%;
+  display: grid;
+}
+
+.mobile-nav-drawer .header-quote {
+  width: 100%;
+  min-height: 3rem;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+.mobile-nav-drawer .product-dropdown.rebar-mega-menu:not([hidden]) {
+  display: grid;
+}
+
+.mobile-nav-drawer .product-dropdown.rebar-mega-menu {
+  position: static;
+  width: 100%;
+  max-height: none;
+  margin-block: 0.5rem;
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    "other"
+    "types"
+    "factories"
+    "sizes";
+  border-top: 0;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.mobile-nav-drawer .mega-rebar-types,
+.mobile-nav-drawer .mega-rebar-factories,
+.mobile-nav-drawer .mega-rebar-sizes {
+  border-inline-start: 0;
+}
+
+.mobile-nav-drawer .rebar-mega-menu section + section {
+  border-top: 1px solid #ececf0;
+}
+
+.mobile-nav-drawer .mega-other-products > div,
+.mobile-nav-drawer .mega-rebar-factories > div {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 /* Responsive overrides for this module's own rules. */
 
 @media (max-width: 1080px) {
@@ -523,12 +829,6 @@
    * button in the identity band, not in a standalone bar -- so the identity
    * band is what has to stay reachable, and the whole header stays pinned
    * together instead of splitting into a scrolling band and a sticky one.
-   *
-   * The size tokens live on `:root`, not `.site-header`, because `.header-nav`
-   * needs `--header-bar-h` too (to sit its open panel right under the pinned
-   * bar) and is no longer a descendant of `.site-header` -- custom properties
-   * only inherit down the DOM, not sideways between siblings. `:has()` is the
-   * sideways link for the compact variant.
    */
   :root {
     --header-bar-h: 3.75rem;
@@ -552,105 +852,12 @@
   }
 
   /*
-   * The panel is closed by display rather than by a `hidden` attribute driven
-   * by a media-query hook. The hook's value is read during render, so the
-   * prerendered pages shipped whichever state the build machine implied and
-   * the nav could stay collapsed on a desktop until something forced a
-   * re-render. CSS cannot get the breakpoint wrong.
+   * Desktop sticky bar is hidden by CSS below 900px rather than a JS
+   * media-query hook so prerendered static pages never mismatch breakpoints;
+   * mobile navigation opens in the native modal `<dialog>` drawer above.
    */
   .header-nav {
     display: none;
-  }
-
-  /*
-   * Open, it overlays fixed to the viewport rather than pushing `<main>` down
-   * in normal flow: `.site-header` is sticky at whatever scroll position the
-   * reader tapped the toggle from, and a statically-flowed panel would render
-   * at the header's un-scrolled document position instead of under the pinned
-   * bar the reader is actually looking at.
-   */
-  .site-header:has(.nav-toggle[aria-expanded="true"]) ~ .header-nav {
-    display: block;
-    position: fixed;
-    inset-inline: 0;
-    top: var(--header-bar-h);
-    z-index: 100;
-    max-height: calc(100dvh - var(--header-bar-h));
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-  }
-
-  .header-nav-inner {
-    min-height: 0;
-    display: grid;
-    padding-block: 0.5rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  .primary-nav {
-    display: grid;
-    gap: 0;
-  }
-
-  .primary-nav > a,
-  .products-menu > button {
-    width: 100%;
-    min-height: 3rem;
-    justify-content: flex-start;
-    padding-inline: 0.7rem;
-    border-radius: 0;
-    border-bottom: 1px solid rgb(255 255 255 / 8%);
-    font-size: 1rem;
-  }
-
-  .products-menu {
-    display: block;
-  }
-
-  .header-nav-actions {
-    width: 100%;
-    margin: 0.85rem 0 0;
-    display: grid;
-  }
-
-  .header-sticky-phone {
-    display: none;
-  }
-
-  .header-quote {
-    width: 100%;
-    min-height: 3rem;
-    justify-content: center;
-    font-size: 1rem;
-  }
-
-  .product-dropdown.rebar-mega-menu {
-    position: static;
-    width: 100%;
-    max-height: none;
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "other"
-      "types"
-      "factories"
-      "sizes";
-    border-top: 0;
-    border-radius: 10px;
-    box-shadow: none;
-  }
-
-  .mega-rebar-types,
-  .mega-rebar-factories,
-  .mega-rebar-sizes {
-    border-inline-start: 0;
-  }
-
-  .rebar-mega-menu section + section {
-    border-top: 1px solid #ececf0;
-  }
-
-  .mega-other-products > div,
-  .mega-rebar-factories > div {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -671,5 +878,11 @@
   .brand-mark-img,
   .products-menu > button svg {
     transition: none;
+  }
+
+  dialog.mobile-nav-drawer,
+  dialog.mobile-nav-drawer::backdrop,
+  .product-dropdown.rebar-mega-menu[popover] {
+    transition-duration: 0.1s;
   }
 }
