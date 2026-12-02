@@ -174,8 +174,8 @@ export function SiteFooter({ topHref = "#top" }: SiteFooterProps) {
           </div>
 
           <div className="footer-base-legal">
-            <span className="footer-copyright">
-              © {new Date().getFullYear().toLocaleString("fa-IR", { useGrouping: false })} {siteConfig.brand.name} · کلیه حقوق محفوظ است.
+            <span className="footer-copyright" suppressHydrationWarning>
+              {`© ${new Date().getFullYear().toLocaleString("fa-IR", { useGrouping: false })} ${siteConfig.brand.name} · کلیه حقوق محفوظ است.`}
             </span>
             <a href="/privacy/">حریم خصوصی</a>
             <a href="/terms/">شرایط استفاده</a>

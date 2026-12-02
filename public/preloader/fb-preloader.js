@@ -4,6 +4,7 @@
   const SESSION_KEY = "bonyan-foulad-daria-preloader-seen-v9";
   let finished = false;
   let watchdog = 0;
+  let warmupTimer = 0;
   let overlay = null;
   let site = null;
   let video = null;
@@ -32,6 +33,8 @@
    * deadlock the two until their timeouts fired.
    */
   function signalWarmup() {
+    window.clearTimeout(warmupTimer);
+    warmupTimer = 0;
     if (window.__fbPreloaderWarmup) return;
     window.__fbPreloaderWarmup = true;
     window.dispatchEvent(new CustomEvent("fb:preloader-warmup"));
@@ -164,7 +167,13 @@
       // Schedule background warmup once video playback has safely begun and settled
       video?.addEventListener(
         "playing",
-        () => window.requestIdleCallback(signalWarmup, { timeout: 800 }),
+        () => {
+          if (typeof window.requestIdleCallback === "function") {
+            window.requestIdleCallback(signalWarmup, { timeout: 800 });
+          } else {
+            warmupTimer = window.setTimeout(signalWarmup, 200);
+          }
+        },
         { once: true },
       );
 
