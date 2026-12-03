@@ -38,5 +38,8 @@ jobs:
       - name: Install Chrome for rendered build tests
         run: npx playwright install --with-deps chrome
 
+      - name: Install Poppler for the printed quote test
+        run: sudo apt-get install -y --no-install-recommends poppler-utils
+
       - name: Lint, type-check, test, and build
         run: npm run verify

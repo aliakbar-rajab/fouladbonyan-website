@@ -22,6 +22,9 @@ npm run dev
 npm run verify
 ```
 
+تست‌های خروجی نهایی به Chrome و ابزار `pdftotext` از Poppler در `PATH` نیاز
+دارند. می‌توانید Chrome را با `npx playwright install chrome` نصب کنید.
+
 GitHub Actions همین فرمان را برای کنترل کیفیت اجرا می‌کند. انتشار Cloudflare
 Pages مستقل از این گردش کار است.
 

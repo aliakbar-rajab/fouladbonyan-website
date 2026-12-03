@@ -557,7 +557,9 @@ function buildInvoicePages(
 function buildFallbackPage(source: InvoiceSourceDocument): HTMLElement {
   const page = source.sheet.cloneNode(true) as HTMLElement;
   applySheetRhythm(page, 0, NO_EXTRA, TYPE_SCALE_MIN);
-  return wrapInPrintSlot(page);
+  const slot = wrapInPrintSlot(page);
+  slot.classList.add("inv-print-slot-flow");
+  return slot;
 }
 
 // ---------------------------------------------------------------------------

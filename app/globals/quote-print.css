@@ -1050,8 +1050,8 @@
  * while a pre-invoice exists (the CSP refuses an inline one, and the rest of
  * the site keeps the browser's own page settings), and on `beforeprint` the
  * sheets move into .inv-print-document, a direct child of <body> -- the app's
- * own print container. Each sheet sits in a slot one page box tall (100vh in
- * print is the real page box the dialog left behind) that centres it.
+ * own print container. Each fitted sheet sits in a centring slot one page
+ * box tall (100vh in print is the real page box the dialog left behind).
  */
 .inv-print-document {
   display: none;
@@ -1093,6 +1093,48 @@
 
   .inv-print-slot:last-child {
     break-after: auto;
+  }
+
+  /* Let the browser paginate a fallback that could not fit the A4 slots. */
+  .inv-print-slot-flow {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+
+  .inv-print-slot-flow .invoice-sheet {
+    display: block;
+    min-height: 0;
+    margin-inline: auto;
+    box-shadow: none;
+  }
+
+  .inv-print-slot-flow .inv-table-frame,
+  .inv-print-slot-flow .inv-textarea {
+    overflow: visible;
+  }
+
+  .inv-print-slot-flow .inv-table-frame,
+  .inv-print-slot-flow .inv-summary,
+  .inv-print-slot-flow .inv-notes {
+    break-inside: auto;
+  }
+
+  .inv-print-slot-flow .inv-summary {
+    grid-template-columns: 1fr 1fr var(--totals-span);
+    grid-template-areas:
+      "seller buyer totals"
+      "seller buyer words"
+      "notes notes notes";
+    grid-template-rows: auto auto auto;
+  }
+
+  .inv-print-slot-flow .inv-notes {
+    display: block;
+  }
+
+  .inv-print-slot-flow .inv-no-print {
+    display: none;
   }
 
   .print-page {
