@@ -76,11 +76,10 @@ function upstreamBody(overrides = {}) {
         p: "601,500",
         dp: "0",
         dt: "",
-        ts: "not-a-timestamp",
+        ts: "2026-02-31 16:00:00",
       },
       price_eur: {
         p: "650,000",
-        dp: "0.4",
         dt: "high",
       },
       ...overrides,
@@ -178,6 +177,8 @@ test("validateMarketPriceData rejects malformed envelopes, item counts, and item
     mutate((p) => { delete p.items[0].price; }),
     mutate((p) => { p.items[0].status = "unknown"; }),
     mutate((p) => { p.items[0].percent = -1; }),
+    mutate((p) => { p.items[0].percent = null; }),
+    mutate((p) => { delete p.items[0].updatedAt; }),
     mutate((p) => { p.items[0].updatedAt = "bad-date"; }),
   ];
 
@@ -250,14 +251,14 @@ test("cold cache miss fetches, transforms, validates, and populates fresh + fall
         price: 60_150,
         status: "same",
         percent: 0,
-        updatedAt: "2026-08-05T12:00:00.000Z",
+        updatedAt: null,
       },
       {
         id: "eur",
         price: 65_000,
-        status: "up",
-        percent: 0.4,
-        updatedAt: "2026-08-05T12:00:00.000Z",
+        status: "unverified",
+        percent: null,
+        updatedAt: null,
       },
     ],
   );
@@ -421,39 +422,66 @@ test("upstream outage caches a 60s fallback cooldown under freshKey while preser
   assert.deepEqual(await warmFresh.json(), recoveredPayload);
 });
 
-test("cold cache upstream failure or invalid upstream payload returns 503 without caching bad data", async () => {
+test("cold cache failure is cached briefly across handlers without caching an invalid price", async () => {
   const clock = createClock();
   const cache = createMemoryCache(clock);
-
-  const handler = createMarketPricesHandler({
+  let fetchCalls = 0;
+  let upstreamOk = false;
+  const options = {
     cache,
     now: clock.now,
-    fetch: async () =>
-      Response.json(upstreamBody({ price_eur: { p: "-10", dp: "0.2", dt: "high" } })),
-  });
+    fetch: async () => {
+      fetchCalls += 1;
+      const current = upstreamOk ? upstreamBody() : upstreamBody({ price_eur: { p: "-10" } });
+      return Response.json(current);
+    },
+  };
 
-  const response = await callHandler(handler);
+  const response = await callHandler(createMarketPricesHandler(options));
   assert.equal(response.status, 503);
   assert.equal(response.headers.get("cache-control"), "no-store");
-  assert.equal(cache.entries.size, 0);
+  assert.equal(cache.entries.size, 1);
+  const errorBody = await response.json();
+  assert.equal(errorBody.error, "market prices unavailable");
+
+  clock.advance(30 * SECOND_MS);
+  upstreamOk = true;
+  const otherIsolate = createMarketPricesHandler(options);
+  const cooldownHit = await callHandler(otherIsolate);
+  assert.equal(fetchCalls, 1);
+  assert.equal(cooldownHit.status, 503);
+  assert.equal(cooldownHit.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await cooldownHit.json(), errorBody);
+
+  clock.advance(31 * SECOND_MS);
+  const recovered = await callHandler(otherIsolate);
+  assert.equal(fetchCalls, 2);
+  assert.equal(recovered.status, 200);
+  assert.equal(cache.entries.size, 2);
 });
 
-test("onRequestGet Cloudflare adapter delegates through caches.default and globalThis.fetch", async () => {
+test("concurrent Pages requests share one upstream refresh with independent bodies", async () => {
   const originalFetch = globalThis.fetch;
   const originalCaches = globalThis.caches;
   const clock = createClock();
   const memoryCache = createMemoryCache(clock);
-  const pending = [];
+  const upstream = Promise.withResolvers();
+  let fetchCalls = 0;
 
   globalThis.caches = { default: memoryCache };
-  globalThis.fetch = async () => Response.json(upstreamBody());
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    await upstream.promise;
+    return Response.json(upstreamBody());
+  };
   try {
-    const response = await onRequestGet({
-      request: new Request("https://fouladbonyan.com/api/market-prices"),
-      waitUntil: (promise) => pending.push(promise),
-    });
-    await Promise.all(pending);
-    assert.equal(response.status, 200);
+    const calls = [callHandler(onRequestGet), callHandler(onRequestGet), callHandler(onRequestGet)];
+    upstream.resolve();
+    const responses = await Promise.all(calls);
+    const payloads = await Promise.all(responses.map((response) => response.json()));
+    assert.ok(responses.every((response) => response.status === 200));
+    assert.deepEqual(payloads, [payloads[0], payloads[0], payloads[0]]);
+    assert.equal(fetchCalls, 1);
     assert.equal(memoryCache.entries.size, 2);
   } finally {
     globalThis.fetch = originalFetch;

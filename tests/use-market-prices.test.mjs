@@ -118,6 +118,7 @@ test("useMarketPrices rejects malformed responses that would crash the widget", 
 test("useMarketPrices keeps last-good data marked stale when a retry receives malformed data, and recovers on retry", async (t) => {
   const responses = [
     () => Response.json(validMarketPayload()),
+    () => Response.json(validMarketPayload(), { headers: { "x-market-prices-fallback": "true" } }),
     () => Response.json({ fetchedAt: new Date().toISOString(), items: [{ id: "gold" }] }),
     () => Response.json(validMarketPayload()),
   ];
@@ -127,6 +128,12 @@ test("useMarketPrices keeps last-good data marked stale when a retry receives ma
   render(React.createElement(Probe));
   await settle();
   assert.equal(screen.getByTestId("state").textContent, "ready:fresh:4");
+
+  await act(async () => {
+    screen.getByText("retry").click();
+  });
+  await settle();
+  assert.equal(screen.getByTestId("state").textContent, "ready:stale:4");
 
   await act(async () => {
     screen.getByText("retry").click();

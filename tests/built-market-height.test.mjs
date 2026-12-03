@@ -36,8 +36,8 @@ async function marketFixture() {
     },
     // Fail explicitly if the endpoint gains an unrepresented upstream key.
     fetch: async () => Response.json({ current: Object.fromEntries(
-      ["geram18", "price_dollar_rl", "crypto-tether-irr", "price_eur"].map(key =>
-        [key, { p: "123,456,780", dp: "1.25", dt: "high" }]),
+      ["geram18", "price_dollar_rl", "crypto-tether-irr", "price_eur"].map((key, index) =>
+        [key, { p: "123,456,780", dp: ["1.25", "0", "", "0.5"][index], dt: "high" }]),
     ) }),
   });
   const response = await handle({
@@ -57,19 +57,27 @@ test("built market ready content matches its reserved footprint", { timeout: 120
     browser = await chromium.launch({ channel: "chrome" });
     const base = `http://127.0.0.1:${server.httpServer.address().port}`;
     for (const width of [320, 390, 768, 1440]) {
-      await t.test(`${width}px: surplus rejected, ready, and stale cards`, async () => {
+      await t.test(`${width}px: surplus rejected, ready, and fallback cards`, async () => {
         const page = await browser.newPage({ viewport: { width, height: 844 }, deviceScaleFactor: 2 });
         let payload = fixture;
-        await page.route("**/api/market-prices", route => route.fulfill({ json: payload }));
-        for (const variant of ["surplus", "ready", "stale"]) {
+        let headers = {};
+        await page.route("**/api/market-prices", route => route.fulfill({ json: payload, headers }));
+        for (const variant of ["surplus", "ready", "fallback"]) {
           payload = structuredClone(fixture);
-          if (variant === "stale") payload.fetchedAt = "2000-01-01T00:00:00Z";
+          payload.items[0].updatedAt = payload.fetchedAt;
+          headers = variant === "fallback" ? { "x-market-prices-fallback": "true" } : {};
           if (variant === "surplus") payload.items.push({ ...payload.items[0], id: "extra" });
           await page.goto(`${base}/rebar/ribbed/`, { waitUntil: "load" });
           if (variant === "surplus") {
             await page.locator(".market-status-actions").waitFor();
           } else {
             await page.locator(".market-price-card").first().waitFor();
+            assert.match(await page.locator(".market-price-card.is-same .market-price-trend").textContent(), /بدون تغییر\s*۰٪/);
+            assert.equal(await page.locator(".market-price-card.is-unverified .market-price-trend").textContent(), "تغییر نامشخص");
+            assert.equal(await page.locator(".market-price-updated time").count(), 1);
+            assert.equal(await page.locator(".market-price-updated time").getAttribute("datetime"), payload.fetchedAt);
+            assert.equal(await page.locator(".market-price-updated").filter({ hasText: "نامشخص" }).count(), 3);
+            assert.equal(await page.locator(".market-prices-checked button").count(), variant === "fallback" ? 1 : 0);
           }
           await page.evaluate(() => document.fonts.ready);
           const geometry = await measureMarket(page);

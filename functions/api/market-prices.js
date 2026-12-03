@@ -1,4 +1,5 @@
 import { validateMarketPriceData } from "../../app/market-price-validation.mjs";
+import { parsePersianNumber } from "../../app/persian-numbers.mjs";
 
 // Cloudflare Pages Function, served same-origin at /api/market-prices.
 // Runs at *request* time (not build time), so it can genuinely refresh
@@ -8,7 +9,7 @@ import { validateMarketPriceData } from "../../app/market-price-validation.mjs";
 const UPSTREAM_URL = "https://call4.tgju.org/ajax.json";
 const UPSTREAM_TIMEOUT_MS = 8_000;
 const FRESH_MAX_AGE_SECONDS = 5 * 60;
-// Short cooldown cached under freshKey after serving a fallback so an
+// Short cooldown cached under freshKey when the source is unavailable so an
 // upstream outage retries tgju.org at most once per minute per edge
 // location instead of stalling every visitor for UPSTREAM_TIMEOUT_MS.
 const FALLBACK_COOLDOWN_SECONDS = 60;
@@ -18,6 +19,8 @@ const FALLBACK_COOLDOWN_SECONDS = 60;
 // short outage.
 const FALLBACK_MAX_AGE_SECONDS = 24 * 60 * 60;
 const FALLBACK_HEADER = "x-market-prices-fallback";
+const UNAVAILABLE_HEADER = "x-market-prices-unavailable";
+const JSON_CONTENT_TYPE = "application/json; charset=utf-8";
 
 const ITEMS = [
   { id: "gold", key: "geram18", label: "طلای ۱۸ عیار", unit: "تومان / گرم" },
@@ -27,21 +30,27 @@ const ITEMS = [
 ];
 
 function toIsoInstant(ts) {
-  if (!ts) return null;
+  if (typeof ts !== "string") return null;
   // ts arrives as "YYYY-MM-DD HH:mm:ss" in Tehran local time with no offset.
-  const parsed = new Date(`${ts.replace(" ", "T")}+03:30`);
-  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
+  const local = ts.trim().replace(" ", "T");
+  const parsed = new Date(`${local}Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 19) !== local.slice(0, 19)) {
+    return null;
+  }
+  return new Date(`${local}+03:30`).toISOString();
 }
 
-function toStatus(dt) {
+function toStatus(dt, percent) {
+  if (percent === null) return "unverified";
+  if (percent === 0) return "same";
   if (dt === "high") return "up";
   if (dt === "low") return "down";
-  return "same";
+  return "unverified";
 }
 
 function toNumber(raw) {
-  const numeric = Number(String(raw ?? "").replace(/,/g, ""));
-  return Number.isFinite(numeric) ? numeric : null;
+  if (typeof raw !== "string" && typeof raw !== "number") return null;
+  return parsePersianNumber(raw);
 }
 
 async function fetchFromUpstream({ fetchImpl, now }) {
@@ -79,17 +88,14 @@ async function fetchFromUpstream({ fetchImpl, now }) {
         throw new Error(`قیمت ${label} معتبر نیست.`);
       }
       const percent = toNumber(entry.dp);
-      if (percent === null) {
-        throw new Error(`درصد تغییر ${label} معتبر نیست.`);
-      }
       return {
         id,
         label,
         unit,
         price: Math.round(rial / 10),
-        status: toStatus(entry.dt),
-        percent: Math.abs(percent),
-        updatedAt: toIsoInstant(entry.ts) ?? fetchedAt,
+        status: toStatus(entry.dt, percent),
+        percent: percent === null ? null : Math.abs(percent),
+        updatedAt: toIsoInstant(entry.ts),
       };
     }),
   };
@@ -101,24 +107,12 @@ async function fetchFromUpstream({ fetchImpl, now }) {
   return payload;
 }
 
-function jsonResponse(payload, maxAgeSeconds, extraHeaders = {}) {
-  return new Response(JSON.stringify(payload), {
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": `public, max-age=${maxAgeSeconds}`,
-      ...extraHeaders,
-    },
-  });
-}
-
-function fallbackResponse(body) {
-  return new Response(body, {
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-      [FALLBACK_HEADER]: "true",
-    },
-  });
+function cacheHeaders(maxAgeSeconds, extraHeaders) {
+  return {
+    "content-type": JSON_CONTENT_TYPE,
+    "cache-control": `public, max-age=${maxAgeSeconds}`,
+    ...extraHeaders,
+  };
 }
 
 export function createMarketPricesHandler({
@@ -130,76 +124,84 @@ export function createMarketPricesHandler({
     throw new Error("createMarketPricesHandler requires a cache adapter");
   }
 
-  return async function handleMarketPrices({ request, waitUntil = () => {} }) {
-    const origin = new URL(request.url).origin;
-    // Two independent edge cache entries on the same route: a short-lived
-    // "fresh" copy (what most requests hit, also reused for a short cooldown
-    // copy during an upstream outage) and a long-lived "last good" copy that
-    // is only ever read on an upstream failure. Keeping them as separate keys
-    // means the fallback survives well past the 5-minute fresh window.
-    const freshKey = new Request(`${origin}/api/market-prices`);
-    const fallbackKey = new Request(`${origin}/api/market-prices?cache=fallback`);
+  const inFlight = new Map();
+
+  async function loadMarketPrices(origin) {
+    // The v2 keys exclude older payloads with synthesized change and time data.
+    const freshKey = new Request(`${origin}/api/market-prices?cache=fresh-v2`);
+    const fallbackKey = new Request(`${origin}/api/market-prices?cache=fallback-v2`);
 
     const freshHit = await cache.match(freshKey);
     if (freshHit) {
-      // Cooldown entries carry a short max-age so caches.default retains them
-      // for FALLBACK_COOLDOWN_SECONDS, but clients must still get no-store
-      // and the fallback header so stale fallback data is never browser-cached.
-      if (freshHit.headers.get(FALLBACK_HEADER) === "true") {
-        return fallbackResponse(freshHit.body);
+      const { headers: cachedHeaders } = freshHit;
+      const headers = { "content-type": JSON_CONTENT_TYPE };
+      for (const name of ["cache-control", "age", FALLBACK_HEADER, UNAVAILABLE_HEADER]) {
+        const value = cachedHeaders.get(name);
+        if (value !== null) headers[name] = value;
       }
-      return freshHit;
+      return { body: await freshHit.text(), headers };
     }
 
+    let payload;
     try {
-      const payload = await fetchFromUpstream({ fetchImpl, now });
-      const response = jsonResponse(payload, FRESH_MAX_AGE_SECONDS);
-      waitUntil(cache.put(freshKey, response.clone()));
-      waitUntil(
-        cache.put(fallbackKey, jsonResponse(payload, FALLBACK_MAX_AGE_SECONDS)),
-      );
-      return response;
+      payload = await fetchFromUpstream({ fetchImpl, now });
     } catch (error) {
       const fallbackHit = await cache.match(fallbackKey);
-      if (fallbackHit) {
-        const body = await fallbackHit.text();
-        waitUntil(
-          cache.put(
-            freshKey,
-            new Response(body, {
-              headers: {
-                "content-type": "application/json; charset=utf-8",
-                "cache-control": `public, max-age=${FALLBACK_COOLDOWN_SECONDS}`,
-                [FALLBACK_HEADER]: "true",
-              },
-            }),
-          ),
-        );
-        return fallbackResponse(body);
-      }
-      // Never seen a valid response, ever, from this edge location -- report
-      // unavailable rather than inventing a price.
-      return new Response(
-        JSON.stringify({
-          error: "market prices unavailable",
-          message: String(error?.message ?? error),
-        }),
-        {
-          status: 503,
-          headers: {
-            "content-type": "application/json; charset=utf-8",
-            "cache-control": "no-store",
-          },
-        },
+      const body = fallbackHit
+        ? await fallbackHit.text()
+        : JSON.stringify({ error: "market prices unavailable", message: String(error?.message ?? error) });
+      const headers = cacheHeaders(
+        FALLBACK_COOLDOWN_SECONDS,
+        { [fallbackHit ? FALLBACK_HEADER : UNAVAILABLE_HEADER]: "true" },
       );
+      // The internal 200 makes the cooldown cacheable even when clients get a 503.
+      await Promise.allSettled([cache.put(freshKey, new Response(body, { headers }))]);
+      return { body, headers };
     }
+
+    const body = JSON.stringify(payload);
+    const headers = cacheHeaders(FRESH_MAX_AGE_SECONDS);
+    await Promise.allSettled([
+      cache.put(freshKey, new Response(body, { headers })),
+      cache.put(fallbackKey, new Response(body, { headers: cacheHeaders(FALLBACK_MAX_AGE_SECONDS) })),
+    ]);
+    return { body, headers };
+  }
+
+  return async function handleMarketPrices({ request, waitUntil = () => {} }) {
+    const origin = new URL(request.url).origin;
+    let refresh = inFlight.get(origin);
+    if (!refresh) {
+      // Only share strings and headers across request contexts. Keep the
+      // originating context alive if its client disconnects during refresh.
+      refresh = loadMarketPrices(origin).finally(() => inFlight.delete(origin));
+      inFlight.set(origin, refresh);
+      waitUntil(refresh);
+    }
+    const { body, headers } = await refresh;
+    if (headers[UNAVAILABLE_HEADER] === "true") {
+      return new Response(body, {
+        status: 503,
+        headers: { "content-type": JSON_CONTENT_TYPE, "cache-control": "no-store" },
+      });
+    }
+    if (headers[FALLBACK_HEADER] === "true") {
+      return new Response(body, {
+        headers: {
+          "content-type": JSON_CONTENT_TYPE,
+          "cache-control": "no-store",
+          [FALLBACK_HEADER]: "true",
+        },
+      });
+    }
+    return new Response(body, { headers });
   };
 }
 
-export function onRequestGet(context) {
-  return createMarketPricesHandler({
-    cache: caches.default,
-    fetch: (...args) => globalThis.fetch(...args),
-    now: Date.now,
-  })(context);
-}
+// Pages Functions reuse this module within a Workers isolate.
+export const onRequestGet = createMarketPricesHandler({
+  cache: {
+    match: (key) => caches.default.match(key),
+    put: (key, response) => caches.default.put(key, response),
+  },
+});

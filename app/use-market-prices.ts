@@ -7,8 +7,8 @@ export type MarketPriceItem = {
   unit: string;
   price: number;
   status: "up" | "down" | "same" | "unverified";
-  percent: number;
-  updatedAt: string;
+  percent: number | null;
+  updatedAt: string | null;
 };
 
 export type MarketPriceData = {
@@ -44,7 +44,7 @@ export function isMarketPriceDataStale(
   now: number = Date.now(),
 ): boolean {
   if (isTimestampStale(data.fetchedAt, now)) return true;
-  return data.items.some((item) => isTimestampStale(item?.updatedAt, now));
+  return data.items.some((item) => item?.updatedAt !== null && isTimestampStale(item?.updatedAt, now));
 }
 
 // Same-origin Cloudflare Pages Function (functions/api/market-prices.js).
@@ -111,7 +111,9 @@ export function useMarketPrices(): MarketPricesResult {
         setState({
           status: "ready",
           data,
-          isStale: isMarketPriceDataStale(data),
+          isStale:
+            response.headers.get("x-market-prices-fallback") === "true" ||
+            isMarketPriceDataStale(data),
         });
       } catch {
         if (!active || controller.signal.aborted) return;

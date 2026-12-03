@@ -41,6 +41,7 @@ function formatCheckedAt(iso: string) {
 
 function MarketPriceCard({ item }: { item: MarketPriceItem }) {
   const movement = presentPriceMovement(item.status, item.percent);
+  const percentText = item.percent === 0 ? `${formatPersianNumber(0)}٪` : movement.percentText;
   const Icon = ASSET_ICONS[item.id] ?? GoldIcon;
   return (
     <article className={`market-price-card ${movement.toneClass}`}>
@@ -55,13 +56,15 @@ function MarketPriceCard({ item }: { item: MarketPriceItem }) {
         <small>{item.unit}</small>
       </p>
       <p className="market-price-trend">
-        <span>{movement.direction}</span>
-        {movement.percentText ? <span>{movement.percentText}</span> : null}
+        <span>{item.percent === null ? "تغییر نامشخص" : movement.direction}</span>
+        {percentText ? <span>{percentText}</span> : null}
       </p>
       <p className="market-price-updated">
         به‌روزرسانی:{" "}
         <b>
-          <time dateTime={item.updatedAt}>{formatUpdatedAt(item.updatedAt)}</time>
+          {item.updatedAt ? (
+            <time dateTime={item.updatedAt}>{formatUpdatedAt(item.updatedAt)}</time>
+          ) : "نامشخص"}
         </b>
       </p>
     </article>
@@ -99,7 +102,7 @@ export function MarketPrices() {
             <p className="market-prices-checked" role="status">
               {state.isStale
                 ? "نمایش آخرین نرخ معتبر · زمان دریافت: "
-                : "نرخ‌ها هر ۵ دقیقه به‌روزرسانی می‌شوند · آخرین بررسی: "}
+                : "بررسی نرخ‌ها هر ۵ دقیقه · آخرین دریافت: "}
               <b>
                 <time dateTime={state.data.fetchedAt}>
                   {formatCheckedAt(state.data.fetchedAt)}

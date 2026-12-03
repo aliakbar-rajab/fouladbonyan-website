@@ -68,12 +68,13 @@ export function validateMarketPriceData(payload) {
     );
     assert(VALID_STATUSES.has(item.status), `${location}.status معتبر نیست`);
     assert(
-      Number.isFinite(item.percent) && item.percent >= 0,
+      (item.percent === null && item.status === "unverified") ||
+        (Number.isFinite(item.percent) && item.percent >= 0),
       `${location}.percent معتبر نیست`,
     );
     assert(
-      typeof item.updatedAt === "string" &&
-        Number.isFinite(Date.parse(item.updatedAt)),
+      item.updatedAt === null ||
+        (typeof item.updatedAt === "string" && Number.isFinite(Date.parse(item.updatedAt))),
       `${location}.updatedAt معتبر نیست`,
     );
   });

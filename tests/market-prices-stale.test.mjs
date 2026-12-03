@@ -47,6 +47,14 @@ test("missing or invalid item timestamp is stale", () => {
   assert.equal(isMarketPriceDataStale(invalid, NOW), true);
 });
 
+test("an explicitly unknown item timestamp leaves known freshness intact", () => {
+  const data = {
+    fetchedAt: minutesAgo(1),
+    items: [item(minutesAgo(2)), item(null)],
+  };
+  assert.equal(isMarketPriceDataStale(data, NOW), false);
+});
+
 test("old fetchedAt is stale regardless of item timestamps", () => {
   const data = {
     fetchedAt: minutesAgo(20),
