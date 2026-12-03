@@ -1,9 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pullPriceSnapshot } from "./lib/price-pipeline.mjs";
+import { isProductionPagesBuild } from "./lib/price-publication.mjs";
 
 const endpoint = process.env.PRICE_DATA_ENDPOINT?.trim();
-const requireFresh = process.env.REQUIRE_FRESH_PRICES === "1";
+const forPagesBuild = isProductionPagesBuild();
+const requireFresh = forPagesBuild || process.env.REQUIRE_FRESH_PRICES === "1";
 const dataDir = resolve(import.meta.dirname, "..", "app", "data");
 const outputPath = resolve(dataDir, "catalog-prices.json");
 
@@ -26,7 +28,7 @@ if (!endpoint) {
   const localSummary = await describeLocalSnapshot(outputPath);
   if (requireFresh) {
     console.error(
-      `PRICE_DATA_ENDPOINT تنظیم نشده است و REQUIRE_FRESH_PRICES=1 فعال است (${localSummary}).`,
+      `PRICE_DATA_ENDPOINT تنظیم نشده است و ${forPagesBuild ? "Cloudflare Pages production" : "REQUIRE_FRESH_PRICES=1"} به آن نیاز دارد (${localSummary}).`,
     );
     process.exit(1);
   }
@@ -39,6 +41,7 @@ if (!endpoint) {
 const result = await pullPriceSnapshot({
   endpoint,
   outputPath,
+  forPagesBuild,
 });
 
 if (result.ok) {

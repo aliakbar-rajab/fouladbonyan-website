@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import test from "node:test";
 import { refreshAndPublishSnapshot } from "../scripts/lib/price-pipeline.mjs";
+import { identifyPriceSnapshot, verifyPriceDeployment } from "../scripts/lib/price-publication.mjs";
 import { loadFallbackSnapshot } from "../scripts/refresh-and-publish.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -68,6 +69,37 @@ const runRefresh = (ingestResponse) => {
     }),
   };
 };
+
+test("production verification waits until the deployed marker matches the submitted snapshot", async () => {
+  const expected = identifyPriceSnapshot({ fetchedAt: "now", catalogs: [1] });
+  const older = identifyPriceSnapshot({ fetchedAt: "now", catalogs: [2] });
+  let requests = 0;
+  await verifyPriceDeployment({
+    siteUrl: "https://site.example/",
+    expected,
+    intervalMs: 1,
+    timeoutMs: 1_000,
+    fetchImpl: async (url, init) => {
+      assert.equal(new URL(url).pathname, "/price-snapshot.json");
+      assert.equal(init.cache, "no-store");
+      requests += 1;
+      return Response.json(requests === 1 ? older : expected);
+    },
+  });
+  assert.equal(requests, 2);
+});
+
+test("production verification fails when Pages continues to serve a different snapshot", async () => {
+  const expected = identifyPriceSnapshot({ fetchedAt: "now", catalogs: [1] });
+  const older = identifyPriceSnapshot({ fetchedAt: "old", catalogs: [2] });
+  await assert.rejects(verifyPriceDeployment({
+    siteUrl: "https://site.example/",
+    expected,
+    intervalMs: 5,
+    timeoutMs: 30,
+    fetchImpl: async () => Response.json(older),
+  }), /Production never served.*a different snapshot/);
+});
 
 test("refresh-and-publish hides source work and posts one validated payload", async () => {
   const run = runRefresh(
@@ -181,7 +213,7 @@ test("refresh-and-publish CLI exits non-zero when required environment variables
   delete env.PRICE_INGEST_TOKEN;
 
   await assert.rejects(
-    execFileAsync(process.execPath, [refreshCliPath], { env }),
+    execFileAsync(process.execPath, ["--import", "tsx", refreshCliPath], { env }),
     (error) => {
       assert.equal(error.code, 1);
       assert.match(error.stderr, /PRICE_DATA_ENDPOINT/);

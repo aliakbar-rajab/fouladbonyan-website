@@ -1,11 +1,8 @@
 name: Refresh prices (Cloudflare relay)
 
-# This workflow only fetches, validates, and POSTs price data to the
-# Cloudflare Worker (workers/price-refresh) -- it never reads or writes
-# app/data, never runs git add/commit/push, and its job below has no write
-# permission to the repository. main can never move because of this
-# workflow; a failed run just means Cloudflare keeps serving the last data
-# it already has.
+# Fetch, validate, and POST price data to the Cloudflare Worker, then verify
+# the snapshot deployed on the production site. The job has read-only
+# repository permissions and leaves the committed price snapshot alone.
 
 on:
   schedule:
@@ -19,7 +16,7 @@ permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   refresh:
@@ -41,7 +38,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Fetch, validate, and publish prices to Cloudflare
+      - name: Fetch, publish, and verify prices on the production site
         env:
           PRICE_DATA_ENDPOINT: ${{ vars.PRICE_DATA_ENDPOINT }}
           PRICE_INGEST_TOKEN: ${{ secrets.PRICE_INGEST_TOKEN }}

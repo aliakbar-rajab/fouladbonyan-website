@@ -1,5 +1,5 @@
 name = "foulad-price-refresh"
-main = "worker.mjs"
+main = "index.mjs"
 compatibility_date = "2026-08-01"
 
 # No [triggers]/cron here on purpose: Cloudflare's network cannot reach
@@ -16,6 +16,14 @@ compatibility_date = "2026-08-01"
 [[kv_namespaces]]
 binding = "PRICE_DATA"
 id = "126521cc824d487d92ff98b728914d48"
+
+[[durable_objects.bindings]]
+name = "PRICE_SNAPSHOT"
+class_name = "PriceSnapshot"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PriceSnapshot"]
 
 # Secrets (not stored here): set with
 #   wrangler secret put DEPLOY_HOOK_URL

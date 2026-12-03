@@ -23,35 +23,42 @@ export function validateAll(payloads) {
 }
 
 /**
- * Validate a canonical snapshot and, only if it passes, replace the stored
- * snapshot in KV.
+ * Validate and serialize the canonical snapshot before replacing the
+ * strongly consistent version used by Pages.
  */
-export async function ingestAll(kv, payloads) {
-  const startedAt = new Date().toISOString();
+export async function ingestAll(store, payloads) {
+  let snapshot;
   try {
-    const snapshot = validateAll(payloads);
-    const snapshotJson = JSON.stringify(snapshot);
-
-    await kv.put(CATALOG_KEY, snapshotJson);
-
-    const status = {
-      ok: true,
-      at: startedAt,
-      finishedAt: new Date().toISOString(),
-      ...(payloads.diagnostics ? { diagnostics: payloads.diagnostics } : {}),
-    };
-    await kv.put(STATUS_KEY, JSON.stringify(status));
-    return status;
+    snapshot = validateAll(payloads);
   } catch (error) {
-    const status = {
-      ok: false,
-      at: startedAt,
-      finishedAt: new Date().toISOString(),
-      error: String(error?.message ?? error),
-    };
-    await kv.put(STATUS_KEY, JSON.stringify(status));
-    return status;
+    return { ok: false, stage: "validation", error: error.message };
   }
+  const body = JSON.stringify(snapshot);
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
+  const sha256 = Array.from(new Uint8Array(bytes), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+
+  if (!(await store.replace({ body, fetchedAt: snapshot.fetchedAt, sha256 }))) {
+    return { ok: false, stage: "storage", error: "Snapshot was superseded by a newer refresh" };
+  }
+  return {
+    ok: true,
+    stored: true,
+    fetchedAt: snapshot.fetchedAt,
+    sha256,
+    ...(payloads.diagnostics ? { diagnostics: payloads.diagnostics } : {}),
+  };
 }
 
+// SQLite storage calls here are synchronous. Competing ingests cannot
+// interleave between the version check and the write.
+export function replaceSnapshot(storage, snapshot) {
+  const previous = storage.get(CATALOG_KEY);
+  if (previous && Date.parse(previous.fetchedAt) >= Date.parse(snapshot.fetchedAt)) {
+    return previous.sha256 === snapshot.sha256;
+  }
+  storage.put(CATALOG_KEY, snapshot);
+  return true;
+}
 

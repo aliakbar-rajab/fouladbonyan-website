@@ -1,7 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { siteConfig } from "../app/site-config.ts";
 import { refreshAndPublishSnapshot } from "./lib/price-pipeline.mjs";
+import { identifyPriceSnapshot, verifyPriceDeployment } from "./lib/price-publication.mjs";
 
 const dataDir = resolve(import.meta.dirname, "..", "app", "data");
 const defaultLocalSnapshotPath = resolve(dataDir, "catalog-prices.json");
@@ -58,7 +60,7 @@ if (isDirectRun(import.meta.url)) {
   const fallbackSnapshot = await loadFallbackSnapshot({ endpoint });
 
   console.log("در حال دریافت و اعتبارسنجی قیمت‌ها از منبع...");
-  const { diagnostics, publishResult } = await refreshAndPublishSnapshot({
+  const { snapshot, diagnostics, publishResult } = await refreshAndPublishSnapshot({
     endpoint,
     token,
     fallbackSnapshot,
@@ -73,7 +75,12 @@ if (isDirectRun(import.meta.url)) {
     diagnostics.warnings.forEach((w) => console.warn(` - ${w.message ?? w}`));
   }
 
-  console.log(
-    `داده‌های قیمت با موفقیت به Cloudflare ارسال و منتشر شد: ${JSON.stringify(publishResult)}`,
-  );
+  const expected = identifyPriceSnapshot(snapshot);
+  if (publishResult.stage !== "deploy-hook-accepted" || publishResult.sha256 !== expected.sha256) {
+    throw new Error("Price relay did not confirm the deploy hook for the submitted snapshot.");
+  }
+  console.log(`Cloudflare ذخیره داده‌های قیمت و درخواست بازسازی نسخه ${expected.fetchedAt} را تأیید کرد.`);
+
+  await verifyPriceDeployment({ siteUrl: siteConfig.siteUrl, expected });
+  console.log(`انتشار نسخه ${expected.fetchedAt} در سایت تأیید شد.`);
 }

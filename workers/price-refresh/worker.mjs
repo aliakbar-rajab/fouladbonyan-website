@@ -2,6 +2,7 @@ import { ingestAll, CATALOG_KEY, STATUS_KEY } from "./ingest.mjs";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const DEPLOY_HOOK_TIMEOUT_MS = 15_000;
+const BUILD_CATALOG_PATH = "/build-catalog-prices.json";
 
 function json(payload, init = {}) {
   return new Response(JSON.stringify(payload), {
@@ -10,14 +11,21 @@ function json(payload, init = {}) {
   });
 }
 
-async function serveDataset(kv, kvKey) {
-  const value = await kv.get(kvKey);
+async function serveDataset(env, { forBuild = false, head = false } = {}) {
+  const snapshot = await env.PRICE_SNAPSHOT?.getByName(CATALOG_KEY).read();
+  const value = snapshot?.body ?? (forBuild ? null : await env.PRICE_DATA.get(CATALOG_KEY));
+  const headers = {
+    ...JSON_HEADERS,
+    "cache-control": forBuild ? "no-store" : "public, max-age=60",
+  };
   if (!value) {
-    return json({ error: "not ready" }, { status: 503 });
+    return new Response(head ? null : JSON.stringify({ error: "not ready" }), {
+      status: 503,
+      headers,
+    });
   }
-  return new Response(value, {
-    headers: { ...JSON_HEADERS, "cache-control": "public, max-age=60" },
-  });
+  if (forBuild) headers["x-price-snapshot-sha256"] = snapshot.sha256;
+  return new Response(head ? null : value, { headers });
 }
 
 // Both paths serve the one stored snapshot; /catalog-snapshot.json is the
@@ -42,11 +50,15 @@ export default {
 
     if (request.method === "GET" && url.pathname === "/status") {
       const status = (await env.PRICE_DATA.get(STATUS_KEY)) ?? JSON.stringify({ ok: null });
-      return new Response(status, { headers: JSON_HEADERS });
+      return new Response(status, { headers: { ...JSON_HEADERS, "cache-control": "no-store" } });
     }
 
     if (request.method === "GET" && CATALOG_PATHS.includes(url.pathname)) {
-      return serveDataset(env.PRICE_DATA, CATALOG_KEY);
+      return serveDataset(env);
+    }
+
+    if (url.pathname === BUILD_CATALOG_PATH && ["GET", "HEAD"].includes(request.method)) {
+      return serveDataset(env, { forBuild: true, head: request.method === "HEAD" });
     }
 
     if (request.method === "POST" && url.pathname === "/ingest") {
@@ -59,30 +71,36 @@ export default {
       } catch {
         return json({ ok: false, error: "بدنه JSON معتبر نیست." }, { status: 400 });
       }
-      const status = await ingestAll(env.PRICE_DATA, payloads);
-      if (status.ok && env.DEPLOY_HOOK_URL) {
+      const at = new Date().toISOString();
+      const deployHook = env.DEPLOY_HOOK_URL?.trim();
+      let status;
+      if (!deployHook) {
+        status = { ok: false, stage: "deploy-hook", error: "DEPLOY_HOOK_URL is not configured" };
+      } else {
         try {
-          const deployResponse = await fetch(env.DEPLOY_HOOK_URL, {
-            method: "POST",
-            signal: AbortSignal.timeout(DEPLOY_HOOK_TIMEOUT_MS),
-          });
-          if (!deployResponse.ok) {
-            throw new Error(`Deploy hook returned HTTP ${deployResponse.status}`);
-          }
+          status = await ingestAll(env.PRICE_SNAPSHOT.getByName(CATALOG_KEY), payloads);
         } catch (error) {
-          const failedStatus = {
-            ...status,
-            ok: false,
-            stored: true,
-            stage: "deploy-hook",
-            finishedAt: new Date().toISOString(),
-            error: String(error?.message ?? error),
-          };
-          await env.PRICE_DATA.put(STATUS_KEY, JSON.stringify(failedStatus));
-          return json(failedStatus, { status: 502 });
+          status = { ok: false, stage: "storage", error: String(error?.message ?? error) };
         }
       }
-      return json(status, { status: status.ok ? 200 : 422 });
+
+      if (status.ok) {
+        const deployError = await fetch(deployHook, {
+          method: "POST",
+          signal: AbortSignal.timeout(DEPLOY_HOOK_TIMEOUT_MS),
+        }).then(
+          (response) => response.ok ? null : `Deploy hook returned HTTP ${response.status}`,
+          (error) => error.name === "TimeoutError" ? "Deploy hook timed out" : "Deploy hook request failed",
+        );
+        status = deployError
+          ? { ...status, ok: false, stage: "deploy-hook", error: deployError }
+          : { ...status, stage: "deploy-hook-accepted" };
+      }
+
+      const finalStatus = { ...status, at, finishedAt: new Date().toISOString() };
+      await env.PRICE_DATA.put(STATUS_KEY, JSON.stringify(finalStatus));
+      const httpStatus = status.ok ? 200 : status.stage === "validation" ? 422 : 502;
+      return json(finalStatus, { status: httpStatus });
     }
 
     return new Response("Not found", { status: 404 });

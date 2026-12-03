@@ -21,6 +21,11 @@
   Content-Type: application/speculationrules+json
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 
+/price-snapshot.json
+  ! Speculation-Rules
+  Cache-Control: no-store
+  X-Robots-Tag: noindex
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
   ! Speculation-Rules

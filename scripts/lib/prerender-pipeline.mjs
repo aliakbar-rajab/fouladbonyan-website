@@ -14,6 +14,7 @@ import {
   renderStaticDocument,
 } from "./static-document.mjs";
 import { collectSitePageDescriptors } from "./site-pages.mjs";
+import { identifyPriceSnapshot, PRICE_PUBLICATION_FILE } from "./price-publication.mjs";
 
 /**
  * Static site generation: compile the entire static site in memory into a
@@ -113,6 +114,7 @@ export async function compileStaticSite({
   });
   addVirtualFile(files, "sitemap.xml", sitemapXml);
   addVirtualFile(files, "_redirects", redirectsText);
+  addVirtualFile(files, PRICE_PUBLICATION_FILE, `${JSON.stringify(identifyPriceSnapshot(snapshot))}\n`);
 
   const renderedRedirects = redirectRoutes.map((redirect) => {
     const relPath = htmlOutputPath(redirect.fromPath);

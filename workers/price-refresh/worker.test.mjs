@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import worker from "./worker.mjs";
-import { CATALOG_KEY, STATUS_KEY } from "./ingest.mjs";
+import { CATALOG_KEY, replaceSnapshot, STATUS_KEY } from "./ingest.mjs";
 
 function fakeKv(seed = {}) {
   const store = new Map(Object.entries(seed));
@@ -12,8 +12,22 @@ function fakeKv(seed = {}) {
       return store.has(key) ? store.get(key) : null;
     },
     async put(key, value) {
+      if (key === STATUS_KEY && store.has(key)) {
+        throw new Error("KV rate limit: one write per status key per second");
+      }
       store.set(key, value);
     },
+  };
+}
+
+function fakeSnapshotBinding() {
+  const values = new Map();
+  const storage = { get: (key) => values.get(key), put: (key, value) => values.set(key, value) };
+  return {
+    getByName: () => ({
+      read: () => storage.get(CATALOG_KEY),
+      replace: (snapshot) => replaceSnapshot(storage, snapshot),
+    }),
   };
 }
 
@@ -69,6 +83,16 @@ test("GET a dataset that has never been written returns 503", async () => {
   assert.equal(response.status, 503);
 });
 
+test("production build endpoint refuses to use legacy KV snapshot", async () => {
+  const env = {
+    PRICE_DATA: fakeKv({ [CATALOG_KEY]: JSON.stringify(committedSnapshot) }),
+    PRICE_SNAPSHOT: fakeSnapshotBinding(),
+  };
+  const response = await worker.fetch(new Request("https://price.example/build-catalog-prices.json"), env);
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
 test("GET /status echoes the last recorded refresh status", async () => {
   const env = {
     PRICE_DATA: fakeKv({ [STATUS_KEY]: JSON.stringify({ ok: true, at: "t" }) }),
@@ -122,16 +146,23 @@ test("POST /ingest with a malformed JSON body is rejected without touching KV", 
 test("POST /ingest with a valid payload stores it and calls the deploy hook with a timeout signal", async (t) => {
   const { snapshot, diagnostics } = buildValidPayload();
   const calledHooks = [];
-  t.mock.method(globalThis, "fetch", async (input, init) => {
-    const url = typeof input === "string" ? input : input.url;
-    calledHooks.push({ url, init });
-    return new Response("ok", { status: 200 });
-  });
   const env = {
-    PRICE_DATA: fakeKv(),
+    PRICE_DATA: fakeKv({ [CATALOG_KEY]: '{"fetchedAt":"old"}' }),
+    PRICE_SNAPSHOT: fakeSnapshotBinding(),
     INGEST_TOKEN: "secret",
     DEPLOY_HOOK_URL: "https://deploy.example/hook",
   };
+  const buildUrl = "https://price.example/build-catalog-prices.json";
+  t.mock.method(globalThis, "fetch", async (input, init) => {
+    const url = typeof input === "string" ? input : input.url;
+    calledHooks.push({ url, init });
+    const buildResponse = await worker.fetch(new Request(buildUrl), env);
+    assert.equal(buildResponse.status, 200);
+    assert.equal(buildResponse.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await buildResponse.json(), snapshot);
+    assert.equal(env.PRICE_DATA.store.has(STATUS_KEY), false);
+    return new Response("ok", { status: 200 });
+  });
 
   const response = await worker.fetch(
     new Request("https://price.example/ingest", {
@@ -142,8 +173,15 @@ test("POST /ingest with a valid payload stores it and calls the deploy hook with
     env,
   );
 
-  assert.equal(response.status, 200);
-  assert.ok(env.PRICE_DATA.store.has(CATALOG_KEY));
+  const status = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(status));
+  assert.equal(status.stage, "deploy-hook-accepted");
+  assert.deepEqual(JSON.parse(env.PRICE_DATA.store.get(STATUS_KEY)), status);
+  const head = await worker.fetch(new Request(buildUrl, { method: "HEAD" }), env);
+  assert.equal(head.headers.get("x-price-snapshot-sha256"), status.sha256);
+  assert.equal(await head.text(), "");
+  const alias = await worker.fetch(new Request("https://price.example/catalog-prices.json"), env);
+  assert.deepEqual(await alias.json(), snapshot);
   assert.equal(calledHooks.length, 1);
   assert.equal(calledHooks[0].url, "https://deploy.example/hook");
   assert.equal(calledHooks[0].init.method, "POST");
@@ -162,6 +200,7 @@ test("POST /ingest marks status failed when the deploy hook times out", async (t
   });
   const env = {
     PRICE_DATA: fakeKv(),
+    PRICE_SNAPSHOT: fakeSnapshotBinding(),
     INGEST_TOKEN: "secret",
     DEPLOY_HOOK_URL: "https://deploy.example/hook",
   };
@@ -181,7 +220,7 @@ test("POST /ingest marks status failed when the deploy hook times out", async (t
   assert.equal(body.ok, false);
   assert.equal(body.stage, "deploy-hook");
   assert.equal(body.stored, true);
-  assert.match(body.error, /timeout/i);
+  assert.match(body.error, /timed out/i);
   assert.equal(storedStatus.ok, false);
   assert.equal(storedStatus.stage, "deploy-hook");
 });
@@ -193,6 +232,7 @@ test("POST /ingest reports a failed deploy hook instead of claiming the refresh 
   );
   const env = {
     PRICE_DATA: fakeKv(),
+    PRICE_SNAPSHOT: fakeSnapshotBinding(),
     INGEST_TOKEN: "secret",
     DEPLOY_HOOK_URL: "https://deploy.example/hook",
   };
@@ -216,7 +256,7 @@ test("POST /ingest reports a failed deploy hook instead of claiming the refresh 
   assert.equal(storedStatus.stage, "deploy-hook");
 });
 
-test("POST /ingest accepts the exact { snapshot, diagnostics } shape refresh-and-publish.mjs sends", async () => {
+test("POST /ingest reports a missing deploy hook as a configuration failure", async () => {
   const { snapshot, diagnostics } = buildValidPayload();
   const producerPayload = { snapshot, diagnostics };
 
@@ -231,9 +271,11 @@ test("POST /ingest accepts the exact { snapshot, diagnostics } shape refresh-and
   );
 
   const body = await response.json();
-  assert.equal(response.status, 200, JSON.stringify(body));
-  assert.equal(body.ok, true);
-  assert.ok(env.PRICE_DATA.store.has(CATALOG_KEY));
+  assert.equal(response.status, 502, JSON.stringify(body));
+  assert.equal(body.ok, false);
+  assert.match(body.error, /DEPLOY_HOOK_URL/);
+  assert.equal(env.PRICE_DATA.store.has(CATALOG_KEY), false);
+  assert.deepEqual(JSON.parse(env.PRICE_DATA.store.get(STATUS_KEY)), body);
 });
 
 test("POST /ingest with an invalid payload does not call the deploy hook", async (t) => {
@@ -245,6 +287,7 @@ test("POST /ingest with an invalid payload does not call the deploy hook", async
   });
   const env = {
     PRICE_DATA: fakeKv(),
+    PRICE_SNAPSHOT: fakeSnapshotBinding(),
     INGEST_TOKEN: "secret",
     DEPLOY_HOOK_URL: "https://deploy.example/hook",
   };

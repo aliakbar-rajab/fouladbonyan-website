@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -443,6 +444,10 @@ test("compileStaticSite builds virtual files, sitemap, and redirects in-process"
   assert.equal(compiled.sitemapCount, 61);
   assert.equal(compiled.files.get("sitemap.xml"), compiled.sitemapXml);
   assert.equal(compiled.files.get("_redirects"), compiled.redirectsText);
+  assert.deepEqual(JSON.parse(compiled.files.get("price-snapshot.json")), {
+    fetchedAt: snapshot.fetchedAt,
+    sha256: createHash("sha256").update(JSON.stringify(snapshot)).digest("hex"),
+  });
   assert.ok(compiled.files.has("index.html"));
   assert.ok(compiled.files.has("rebar/ribbed/index.html"));
   assert.ok(compiled.files.has("angle/angle/index.html"));

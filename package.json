@@ -10,7 +10,7 @@
         "dev": "vite",
         "prices:update": "node scripts/fetch-catalog-prices.mjs && npm run prices:validate",
         "prices:pull": "node scripts/pull-price-data.mjs",
-        "prices:refresh-and-publish": "node scripts/refresh-and-publish.mjs",
+        "prices:refresh-and-publish": "node --import tsx scripts/refresh-and-publish.mjs",
         "prices:validate": "node scripts/validate-price-data.mjs",
         "build": "npm run prices:pull && npm run prices:validate && vite build && node --import tsx scripts/generate-static-pages.mjs",
         "preview": "vite preview",

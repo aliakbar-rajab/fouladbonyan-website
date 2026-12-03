@@ -1,6 +1,11 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import {
+  BUILD_CATALOG_PATH,
+  identifyPriceSnapshot,
+  SNAPSHOT_HASH_HEADER,
+} from "./price-publication.mjs";
+import {
   compareNumericSizeValues,
   sortFactoryRows,
 } from "../../app/catalog-behavior.mjs";
@@ -513,12 +518,14 @@ export async function refreshAndPublishSnapshot({
 export async function pullPriceSnapshot({
   endpoint,
   outputPath,
+  forPagesBuild = false,
   fetchImpl = fetch,
 }) {
   try {
     const response = await fetchImpl(
-      endpointUrl(endpoint, "/catalog-prices.json"),
+      endpointUrl(endpoint, forPagesBuild ? BUILD_CATALOG_PATH : "/catalog-prices.json"),
       {
+        cache: "no-store",
         signal: AbortSignal.timeout(15_000),
       },
     );
@@ -527,6 +534,9 @@ export async function pullPriceSnapshot({
     }
     const data = await response.json();
     validateCatalogSnapshot(data);
+    if (forPagesBuild && response.headers.get(SNAPSHOT_HASH_HEADER) !== identifyPriceSnapshot(data).sha256) {
+      throw new Error("Cloudflare did not return the expected price snapshot digest.");
+    }
     await writeFileAtomic(outputPath, `${JSON.stringify(data, null, 2)}\n`);
     return { ok: true, fetchedAt: data.fetchedAt };
   } catch (error) {

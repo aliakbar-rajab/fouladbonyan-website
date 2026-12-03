@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import test from "node:test";
 import { pullPriceSnapshot } from "../scripts/lib/price-pipeline.mjs";
+import { assertCurrentBuildSnapshot, identifyPriceSnapshot } from "../scripts/lib/price-publication.mjs";
 
 const execFileAsync = promisify(execFile);
 const pullCliPath = fileURLToPath(
@@ -96,6 +97,40 @@ test("pull workflow leaves the prior snapshot untouched when validation fails", 
   });
 });
 
+test("production pull replaces prices only when the snapshot matches the build digest", async () => {
+  const snapshot = JSON.parse(await readFile(new URL("../app/data/catalog-prices.json", import.meta.url), "utf8"));
+  const expected = identifyPriceSnapshot(snapshot);
+  const older = { ...snapshot, fetchedAt: "2000-01-01T00:00:00.000Z" };
+  await withTempFile('{"fetchedAt":"old"}\n', async (outputPath) => {
+    const options = { endpoint: "https://price.example", outputPath, forPagesBuild: true };
+    const fetchSnapshot = (data) => async (url) => {
+      assert.equal(url, "https://price.example/build-catalog-prices.json");
+      return Response.json(data, { headers: { "x-price-snapshot-sha256": expected.sha256 } });
+    };
+    const failure = await pullPriceSnapshot({ ...options, fetchImpl: fetchSnapshot(older) });
+    assert.equal(failure.ok, false);
+    assert.match(failure.error, /digest/);
+    assert.equal(await readFile(outputPath, "utf8"), '{"fetchedAt":"old"}\n');
+
+    const success = await pullPriceSnapshot({ ...options, fetchImpl: fetchSnapshot(snapshot) });
+    assert.equal(success.ok, true);
+    assert.deepEqual(JSON.parse(await readFile(outputPath, "utf8")), snapshot);
+  });
+});
+
+test("the final Pages check rejects a snapshot superseded during the build", async () => {
+  await assert.rejects(assertCurrentBuildSnapshot({
+    endpoint: "https://price.example",
+    sha256: "version-at-pull",
+    fetchImpl: async (url, init) => {
+      assert.equal(url.pathname, "/build-catalog-prices.json");
+      assert.equal(init.method, "HEAD");
+      assert.equal(init.cache, "no-store");
+      return new Response(null, { headers: { "x-price-snapshot-sha256": "new-version" } });
+    },
+  }), /snapshot changed/);
+});
+
 test("pull workflow normalizes a trailing slash in PRICE_DATA_ENDPOINT and writes atomically", async () => {
   const snapshot = JSON.parse(
     await readFile(
@@ -143,11 +178,31 @@ test("pull-price-data CLI exits zero when endpoint is missing without REQUIRE_FR
   const env = { ...process.env };
   delete env.PRICE_DATA_ENDPOINT;
   delete env.REQUIRE_FRESH_PRICES;
+  delete env.CF_PAGES;
 
   const { stdout } = await execFileAsync(process.execPath, [pullCliPath], {
     env,
   });
   assert.match(stdout, /PRICE_DATA_ENDPOINT/);
+  const preview = await execFileAsync(process.execPath, [pullCliPath], {
+    env: { ...env, CF_PAGES: "1", CF_PAGES_BRANCH: "feature" },
+  });
+  assert.match(preview.stdout, /PRICE_DATA_ENDPOINT/);
+});
+
+test("a production Pages build requires PRICE_DATA_ENDPOINT without an opt-in", async () => {
+  const env = { ...process.env, CF_PAGES: "1", CF_PAGES_BRANCH: "main" };
+  delete env.PRICE_DATA_ENDPOINT;
+  delete env.REQUIRE_FRESH_PRICES;
+
+  await assert.rejects(
+    execFileAsync(process.execPath, [pullCliPath], { env }),
+    (error) => {
+      assert.equal(error.code, 1);
+      assert.match(error.stderr, /PRICE_DATA_ENDPOINT/);
+      return true;
+    },
+  );
 });
 
 test("pull-price-data CLI normalizes a trailing slash and exits non-zero on error when REQUIRE_FRESH_PRICES=1", async () => {

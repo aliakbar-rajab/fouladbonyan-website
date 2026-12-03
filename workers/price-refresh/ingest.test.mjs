@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { ingestAll, CATALOG_KEY, STATUS_KEY } from "./ingest.mjs";
+import { ingestAll, replaceSnapshot, CATALOG_KEY } from "./ingest.mjs";
 
 const committedSnapshot = JSON.parse(
   await readFile(
@@ -10,16 +10,12 @@ const committedSnapshot = JSON.parse(
   ),
 );
 
-function fakeKv(seed = {}) {
-  const store = new Map(Object.entries(seed));
+function fakeSnapshotStore(seed) {
+  const values = new Map(seed ? [[CATALOG_KEY, seed]] : []);
+  const storage = { get: (key) => values.get(key), put: (key, value) => values.set(key, value) };
   return {
-    store,
-    async get(key) {
-      return store.has(key) ? store.get(key) : null;
-    },
-    async put(key, value) {
-      store.set(key, value);
-    },
+    read: () => storage.get(CATALOG_KEY),
+    replace: (snapshot) => replaceSnapshot(storage, snapshot),
   };
 }
 
@@ -40,42 +36,53 @@ function buildValidPayload() {
   };
 }
 
-test("ingestAll stores the canonical catalog dataset and a success status for a valid payload", async () => {
+test("ingestAll stores the complete catalog snapshot and its digest", async () => {
   const { snapshot, diagnostics } = buildValidPayload();
-  const kv = fakeKv();
+  const store = fakeSnapshotStore();
 
-  const status = await ingestAll(kv, { snapshot, diagnostics });
+  const status = await ingestAll(store, { snapshot, diagnostics });
 
   assert.equal(status.ok, true);
-  assert.deepEqual(JSON.parse(kv.store.get(CATALOG_KEY)), snapshot);
-  assert.equal(JSON.parse(kv.store.get(STATUS_KEY)).ok, true);
+  assert.deepEqual(JSON.parse(store.read().body), snapshot);
+  assert.equal(store.read().sha256, status.sha256);
+  assert.match(status.sha256, /^[a-f0-9]{64}$/);
 });
 
-test("ingestAll rejects a payload missing price data and leaves KV untouched", async () => {
-  const kv = fakeKv({ [CATALOG_KEY]: '{"fetchedAt":"old"}' });
+test("ingestAll rejects a payload missing price data and leaves storage untouched", async () => {
+  const old = { body: '{"fetchedAt":"old"}' };
+  const store = fakeSnapshotStore(old);
 
-  const status = await ingestAll(kv, { invalid: true });
+  const status = await ingestAll(store, { invalid: true });
 
   assert.equal(status.ok, false);
   assert.match(status.error, /داده‌های قیمت/);
-  assert.equal(kv.store.get(CATALOG_KEY), '{"fetchedAt":"old"}');
+  assert.equal(store.read(), old);
 });
 
-test("ingestAll rejects a structurally invalid dataset and leaves KV untouched", async () => {
+test("ingestAll rejects a structurally invalid dataset and leaves storage untouched", async () => {
   const { snapshot, diagnostics } = buildValidPayload();
   snapshot.catalogs[0].categories[0].summary.min = -1; // structurally invalid
-  const kv = fakeKv({
-    [CATALOG_KEY]: '{"fetchedAt":"old-catalog"}',
-  });
+  const old = { body: '{"fetchedAt":"old-catalog"}' };
+  const store = fakeSnapshotStore(old);
 
-  const status = await ingestAll(kv, { snapshot, diagnostics });
+  const status = await ingestAll(store, { snapshot, diagnostics });
 
   assert.equal(status.ok, false);
-  assert.equal(kv.store.get(CATALOG_KEY), '{"fetchedAt":"old-catalog"}');
+  assert.equal(store.read(), old);
 });
 
 test("ingestAll rejects a non-object body", async () => {
-  const kv = fakeKv();
-  const status = await ingestAll(kv, "not an object");
+  const status = await ingestAll(fakeSnapshotStore(), "not an object");
   assert.equal(status.ok, false);
+});
+
+test("a delayed refresh cannot replace a newer snapshot", async () => {
+  const older = buildValidPayload();
+  const newer = buildValidPayload();
+  newer.snapshot.fetchedAt = new Date(Date.parse(older.snapshot.fetchedAt) + 60_000).toISOString();
+  const store = fakeSnapshotStore();
+
+  assert.equal((await ingestAll(store, newer)).ok, true);
+  assert.equal((await ingestAll(store, older)).ok, false);
+  assert.equal(store.read().fetchedAt, newer.snapshot.fetchedAt);
 });

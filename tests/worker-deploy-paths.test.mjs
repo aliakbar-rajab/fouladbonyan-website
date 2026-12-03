@@ -36,13 +36,20 @@ async function deployPaths() {
   return [...block[1].matchAll(/- "([^"]+)"/g)].map((match) => match[1]);
 }
 
+async function workerImportClosure() {
+  const config = await readFile(resolve(repoRoot, workerDir, "wrangler.toml"), "utf8");
+  const entry = config.match(/^main\s*=\s*"([^"]+)"/m)?.[1];
+  assert.ok(entry, "Wrangler config has no Worker entry");
+  return importClosure(`${workerDir}/${entry}`);
+}
+
 test("the Worker deploy trigger covers every file the Worker bundles", async () => {
   const paths = await deployPaths();
   const covered = (file) =>
     paths.some((path) =>
       path.endsWith("/**") ? file.startsWith(path.slice(0, -2)) : file === path,
     );
-  const closure = await importClosure(`${workerDir}/worker.mjs`);
+  const closure = await workerImportClosure();
   assert.ok(closure.length > 3, "import walk found nothing past the entry");
   assert.deepEqual(
     closure.filter((file) => !covered(file)),
@@ -52,7 +59,7 @@ test("the Worker deploy trigger covers every file the Worker bundles", async () 
 });
 
 test("the Worker bundle stays out of build tooling", async () => {
-  const closure = await importClosure(`${workerDir}/worker.mjs`);
+  const closure = await workerImportClosure();
   assert.deepEqual(
     closure.filter((file) => file.startsWith("scripts/")),
     [],
