@@ -3,7 +3,11 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { siteConfig } from "../app/site-config.ts";
 import { refreshAndPublishSnapshot } from "./lib/price-pipeline.mjs";
-import { identifyPriceSnapshot, verifyPriceDeployment } from "./lib/price-publication.mjs";
+import {
+  BUILD_CATALOG_PATH,
+  identifyPriceSnapshot,
+  verifyPriceDeployment,
+} from "./lib/price-publication.mjs";
 
 const dataDir = resolve(import.meta.dirname, "..", "app", "data");
 const defaultLocalSnapshotPath = resolve(dataDir, "catalog-prices.json");
@@ -13,25 +17,30 @@ export async function loadFallbackSnapshot({
   fetchImpl = fetch,
   localSnapshotPath = defaultLocalSnapshotPath,
 }) {
-  // 1. Try to load from Cloudflare Worker (latest published snapshot)
-  try {
+  async function readWorkerSnapshot(path) {
     const response = await fetchImpl(
-      new URL("/catalog-prices.json", endpoint.trim()).href,
+      new URL(path, endpoint.trim()).href,
       {
+        cache: "no-store",
         signal: AbortSignal.timeout(10_000),
       },
     );
     if (response.ok) {
-      return await response.json();
+      const snapshot = await response.json();
+      if (Array.isArray(snapshot?.catalogs)) return snapshot;
     }
-  } catch {
-    // Worker not reachable or not yet populated, continue to local disk fallback
+    if (response.status === 503 && (await response.json())?.error === "not ready") {
+      return null;
+    }
+    throw new Error(`Could not read the previous price snapshot (HTTP ${response.status}).`);
   }
 
-  // 2. Fall back to local committed seed data in repository
   try {
-    const content = await readFile(localSnapshotPath, "utf8");
-    return JSON.parse(content);
+    // Only bootstrap from legacy storage or the seed when the Worker explicitly
+    // reports empty storage. A failed read must never roll a category back.
+    return await readWorkerSnapshot(BUILD_CATALOG_PATH)
+      ?? await readWorkerSnapshot("/catalog-prices.json")
+      ?? JSON.parse(await readFile(localSnapshotPath, "utf8"));
   } catch {
     return null;
   }

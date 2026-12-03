@@ -57,6 +57,20 @@ test("each guide renders one H1 and keeps the document title it was served with"
   assert.equal(dom.window.document.title, guideIndex.seoTitle);
 });
 
+test("the rebar weight guide identifies the retrieval date of its carried-forward estimate", () => {
+  const fetchedAt = "2026-07-26T10:00:00.000Z";
+  const { container } = render(React.createElement(GuidePage, {
+    guide: "rebar-weight-chart",
+    reference: {
+      ...reference,
+      ribbedPriceBridge: { ...reference.ribbedPriceBridge, fetchedAt, carriedForward: true },
+    },
+  }));
+  const bridge = container.querySelector(".rebar-bridge-card");
+  assert.match(bridge.textContent, /آخرین دریافت موفق/);
+  assert.equal(bridge.querySelector("time").dateTime, fetchedAt);
+});
+
 test("guide headings stay in order and never skip a level", () => {
   for (const key of [...guidePageKeys, undefined]) {
     const { container, unmount } = render(

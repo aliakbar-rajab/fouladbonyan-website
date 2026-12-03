@@ -39,12 +39,12 @@ export function RibbedVsPlainGuide({
       </section>
 
       <section className="content-card">
-        <h2>مقایسه در جدول قیمت امروز</h2>
+        <h2>مقایسه در کاتالوگ قیمت</h2>
         <ComparisonTable
-          captionLabel="جدول مقایسه میلگرد آجدار و ساده در کاتالوگ امروز"
+          captionLabel="جدول مقایسه میلگرد آجدار و ساده در کاتالوگ قیمت"
           caption={
             <>
-              برداشت‌شده از داده قیمت{" "}
+              برداشت‌شده از نسخهٔ کاتالوگ{" "}
               <time dateTime={reference.sourceDateIso}>
                 {reference.sourceDateLabel}
               </time>

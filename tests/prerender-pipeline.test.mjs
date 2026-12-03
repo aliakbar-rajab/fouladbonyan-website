@@ -80,6 +80,9 @@ test("collectSitePageDescriptors compiles all 65 static site descriptors with di
       .categories.find((entry) => entry.id === categoryId);
     Object.assign(category, { fetchedAt: carriedFetchedAt, carriedForward: true });
   }
+  const simpleFetchedAt = "2026-07-26T10:00:00.000Z";
+  snapshot.catalogs.find((catalog) => catalog.id === "rebar")
+    .categories.find((category) => category.id === "simple").fetchedAt = simpleFetchedAt;
 
   resetCatalogReader();
   const menuCatalog = await buildMenuCatalog(snapshot);
@@ -105,6 +108,9 @@ test("collectSitePageDescriptors compiles all 65 static site descriptors with di
     assert.ok(sitemap.includes(`<loc>${siteUrl}${path}</loc>\n    <lastmod>2026-07-25</lastmod>`));
   }
   assert.equal(pages.find(({ pageUrl }) => pageUrl === `${siteUrl}/rebar/`).lastmod, rootLastmod);
+  const weightGuide = pages.find(({ pageUrl }) => pageUrl.endsWith("/guide/rebar-weight-chart/"));
+  assert.match(weightGuide.extraHeadHtml, /"@type":"Dataset"/);
+  assert.ok(weightGuide.extraHeadHtml.includes(`"dateModified":"${simpleFetchedAt}"`));
 
   const urls = new Set();
   const titles = new Set();

@@ -2,6 +2,7 @@ import { QUOTE_FORM_HREF } from "../site-route";
 import { toPersianDigits } from "../persian-numbers.mjs";
 import { guidePageUrl, REBAR_WEIGHT_FAQS } from "../guide-page-data";
 import { RebarWeightCalculator } from "../RebarWeightCalculator";
+import { formatCatalogFetchedAt } from "../catalog-presentation";
 import type { GuideReference } from "../steel-reference";
 import { GuideTableWrap } from "./GuideShared";
 import { fa, faFixed, list } from "./guide-helpers";
@@ -9,6 +10,7 @@ import { fa, faFixed, list } from "./guide-helpers";
 const QUICK_ANSWER_SIZES = ["8", "12", "14", "16"] as const;
 
 export function RebarWeightGuide({ reference }: { reference: GuideReference }) {
+  const { ribbedPriceBridge } = reference;
   const ribbedStandardRows = new Map(
     (reference.rebarTables.find((t) => t.id === "ribbed")?.rows ?? []).map(
       (row) => [row.size, row],
@@ -57,30 +59,38 @@ export function RebarWeightGuide({ reference }: { reference: GuideReference }) {
           <h2>ماشین‌حساب آنلاین وزن و برآورد قیمت میلگرد</h2>
           <p>
             قطر، طول شاخه و تعداد را وارد کنید تا وزن کل و برآورد قیمت تقریبی
-            بر پایه میانگین میلگرد آجدار امروز محاسبه شود.
+            بر پایه میانگین میلگرد آجدار در کاتالوگ محاسبه شود.
           </p>
           <div className="guide-calculator-mount">
             <RebarWeightCalculator
               defaultOpen
-              averagePricePerKg={reference.ribbedPriceBridge?.average ?? null}
+              averagePricePerKg={ribbedPriceBridge?.average ?? null}
               showGuideLink={false}
             />
           </div>
         </section>
 
         <section className="content-card rebar-bridge-card">
-          <h2>قیمت روز میلگرد و ثبت سفارش</h2>
-          {reference.ribbedPriceBridge ? (
+          <h2>بازه قیمت میلگرد و ثبت سفارش</h2>
+          {ribbedPriceBridge ? (
             <>
               <p>
-                {`قیمت روز میلگرد آجدار (${toPersianDigits(reference.ribbedPriceBridge.date)}) از ${fa(reference.ribbedPriceBridge.factoryCount)} کارخانه در بازه `}
-                <b>{fa(reference.ribbedPriceBridge.min)}</b>
+                {`قیمت میلگرد آجدار از ${fa(ribbedPriceBridge.factoryCount)} کارخانه در بازه `}
+                <b>{fa(ribbedPriceBridge.min)}</b>
                 {" تا "}
-                <b>{fa(reference.ribbedPriceBridge.max)}</b>
+                <b>{fa(ribbedPriceBridge.max)}</b>
                 {" تومان به ازای هر کیلوگرم قرار دارد."}
               </p>
               <p>
-                {`میانگین بازار امروز میلگرد آجدار: ${fa(reference.ribbedPriceBridge.average)} تومان/کیلوگرم (بدون ارزش افزوده).`}
+                {`میانگین قیمت میلگرد آجدار: ${fa(ribbedPriceBridge.average)} تومان/کیلوگرم (بدون ارزش افزوده).`}
+              </p>
+              <p>
+                {ribbedPriceBridge.carriedForward
+                  ? "قیمت‌ها از آخرین دریافت موفق هستند: "
+                  : "زمان دریافت قیمت‌ها: "}
+                <time dateTime={ribbedPriceBridge.fetchedAt}>
+                  {formatCatalogFetchedAt(ribbedPriceBridge.fetchedAt)}
+                </time>
               </p>
             </>
           ) : (

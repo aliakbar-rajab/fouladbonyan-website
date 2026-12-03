@@ -137,11 +137,11 @@ export function SteelPriceOverview() {
       <div className="overview-header-info">
         <div className="overview-command-status" role="status">
           <span aria-hidden="true" />
-          {loaded ? "داده‌های جاری قیمت سایت" : "در حال دریافت داده‌های جاری"}
+          {loaded ? "داده‌های کاتالوگ قیمت" : "در حال دریافت داده‌های قیمت"}
         </div>
-        <h3>نمای کلی قیمت روز آهن‌آلات و مقاطع فولادی</h3>
+        <h3>نمای کلی قیمت آهن‌آلات و مقاطع فولادی</h3>
         <p>
-          جدول زیر میانگین و دامنه قیمت روز دسته‌های اصلی بازار آهن را نمایش
+          جدول زیر بازه قیمت دسته‌های اصلی بازار آهن را نمایش
           می‌دهد. برای مشاهده جدول تفکیکی کارخانه‌ها، سایزها و استعلام لحظه‌ای،
           روی ردیف هر محصول کلیک کنید.
         </p>
@@ -155,13 +155,13 @@ export function SteelPriceOverview() {
       >
         <table className="overview-table">
           <caption id={captionId} className="sr-only">
-            جدول خلاصه قیمت روز آهن و مقاطع فولادی
+            جدول خلاصه قیمت آهن و مقاطع فولادی
           </caption>
           <thead>
             <tr>
               <th scope="col">گروه محصول</th>
               <th scope="col">انواع و استانداردهای اصلی</th>
-              <th scope="col">حدود قیمت روز</th>
+              <th scope="col">بازه قیمت</th>
               <th scope="col">واحد</th>
               <th scope="col">وضعیت بازار</th>
               <th scope="col">دسترسی و استعلام</th>
@@ -216,6 +216,9 @@ export function SteelPriceOverview() {
                             </span>
                           );
                         })}
+                        {item.carriedForward ? (
+                          <small>داده‌های برخی دسته‌ها از دریافت قبلی‌اند.</small>
+                        ) : null}
                       </span>
                     ) : (
                       <span

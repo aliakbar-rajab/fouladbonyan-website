@@ -289,15 +289,21 @@ export function useCatalogWorkspace({
     ? selectedTabId
     : "";
 
+  const searchCategoryLabel = matchedCategories?.find(
+    (category) =>
+      category.groupId === activeGroup &&
+      category.categoryId === activeViewRequest.categoryId,
+  )?.label;
   const heading = useMemo(
     () =>
       priceSectionHeading(
-        subcategoryInfo?.label,
+        searchCategoryLabel ?? subcategoryInfo?.label,
         isCategoryRoute
           ? (visibleGroup?.label ?? categoryGroup?.label ?? "محصول")
           : undefined,
       ),
     [
+      searchCategoryLabel,
       subcategoryInfo?.label,
       isCategoryRoute,
       visibleGroup?.label,

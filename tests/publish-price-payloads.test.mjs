@@ -192,19 +192,45 @@ test("refresh-and-publish refuses to publish stale fallback data when all catego
   assert.equal(ingestCalled, false);
 });
 
-test("refresh-and-publish fallback loader normalizes a trailing slash in PRICE_DATA_ENDPOINT", async () => {
+test("the relay reads its fallback from the strong Worker endpoint without caching", async () => {
   let seenUrl = null;
   const workerSnapshot = { fetchedAt: "2026-08-01T00:00:00.000Z", catalogs: [] };
   const result = await loadFallbackSnapshot({
     endpoint: "https://price.example/",
-    fetchImpl: async (url) => {
+    fetchImpl: async (url, init) => {
       seenUrl = url;
+      assert.equal(init.cache, "no-store");
       return new Response(JSON.stringify(workerSnapshot), { status: 200 });
     },
   });
 
-  assert.equal(seenUrl, "https://price.example/catalog-prices.json");
+  assert.equal(seenUrl, "https://price.example/build-catalog-prices.json");
   assert.deepEqual(result, workerSnapshot);
+});
+
+test("the relay only tries legacy storage or the seed when the Worker reports empty storage", async () => {
+  const endpoint = "https://price.example";
+  const paths = [];
+  const failed = await loadFallbackSnapshot({
+    endpoint,
+    fetchImpl: async (url) => {
+      paths.push(new URL(url).pathname);
+      return Response.json({ error: "storage unavailable" }, { status: 503 });
+    },
+  });
+  assert.equal(failed, null);
+  assert.deepEqual(paths, ["/build-catalog-prices.json"]);
+
+  paths.length = 0;
+  const initial = await loadFallbackSnapshot({
+    endpoint,
+    fetchImpl: async (url) => {
+      paths.push(new URL(url).pathname);
+      return Response.json({ error: "not ready" }, { status: 503 });
+    },
+  });
+  assert.ok(initial.catalogs.length > 0);
+  assert.deepEqual(paths, ["/build-catalog-prices.json", "/catalog-prices.json"]);
 });
 
 test("refresh-and-publish CLI exits non-zero when required environment variables are missing", async () => {

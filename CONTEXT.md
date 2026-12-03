@@ -61,7 +61,7 @@ A third customer-facing form of [Catalog grouping](#catalog-grouping), alongside
 _Avoid_: Factory, generic specification
 
 **Refresh failure**:
-A scheduled refresh that cannot fetch or validate the complete catalog snapshot. It leaves the last stored snapshot in Cloudflare KV untouched and triggers no Pages rebuild. A fetch or local-validation failure surfaces as a failed GitHub Actions run (that workflow only fetches, validates, and relays; it never commits); a failure the Worker's own re-validation catches surfaces in its refresh-status record and logs instead.
+A scheduled refresh that cannot assemble a complete validated catalog snapshot with at least one freshly fetched category. It leaves the last snapshot in the price Worker’s Durable Object untouched and triggers no Pages rebuild. A fetch or local validation failure fails the GitHub Actions run. Worker validation and deploy-hook failures are reported in the Worker’s refresh-status record.
 _Avoid_: Successful refresh, silent publish
 
 **Market source**:

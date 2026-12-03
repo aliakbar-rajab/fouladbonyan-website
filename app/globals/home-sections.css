@@ -283,7 +283,7 @@
 }
 
 .overview-table {
-  --label-price: "حدود قیمت روز";
+  --label-price: "بازه قیمت";
   --label-unit: "واحد";
   width: 100%;
   min-width: 800px;
@@ -405,6 +405,10 @@
   font-size: 0.8rem;
   color: #9c9da4;
   margin-inline-start: 0.25rem;
+}
+
+.overview-cell-price time {
+  white-space: nowrap;
 }
 
 .overview-cell-price .price-call,

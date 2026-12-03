@@ -251,12 +251,14 @@ test("clearing a search on a subcategory route returns to that subcategory, not 
     await result.current.submitSearch("تیرآهن");
   });
   assert.equal(result.current.search.isActive, true);
+  assert.match(result.current.heading.title, /تیرآهن/);
 
   act(() => {
     result.current.clearSearch();
   });
 
   assert.equal(result.current.activeGroup, "rebar");
+  assert.match(result.current.heading.title, /میلگرد ساده/);
   assert.equal(
     result.current.activeViewRequest.categoryId,
     "simple",

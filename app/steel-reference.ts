@@ -15,6 +15,7 @@
  * hydrate against exactly the bytes they were prerendered from.
  */
 import { calculateRebarWeight } from "./catalog-behavior.mjs";
+import { formatCatalogFetchedAt } from "./catalog-presentation";
 import { categoryPricing } from "./catalog-pricing.mjs";
 import { subcategoryHref } from "./category-meta";
 import { parsePersianNumber } from "./persian-numbers.mjs";
@@ -61,7 +62,8 @@ export type RebarMillWeightTable = {
 export type RebarPriceBridge = {
   href: string;
   simpleHref: string;
-  date: string;
+  fetchedAt: string;
+  carriedForward: boolean;
   min: number;
   max: number;
   average: number;
@@ -110,10 +112,7 @@ export type UnitUsage = {
 };
 
 export type GuideReference = {
-  /**
-   * The catalog's own Persian date for the snapshot these tables were derived
-   * from, so the guides date themselves the same way the price tables do.
-   */
+  /** Persian display date of the catalog snapshot these tables were derived from. */
   sourceDateLabel: string;
   /** ISO timestamp for the same snapshot, for `<time dateTime>` markup. */
   sourceDateIso: string;
@@ -474,9 +473,10 @@ function buildRebarMillWeightTable(rebar?: {
   return { mills: [...mills], rows };
 }
 
-function buildRebarPriceBridge(rebar?: {
-  categories: CatalogCategory[];
-}): RebarPriceBridge | null {
+function buildRebarPriceBridge(
+  rebar: { categories: CatalogCategory[] } | undefined,
+  snapshotFetchedAt: string,
+): RebarPriceBridge | null {
   const ribbed = rebar?.categories.find((item) => item.id === "ribbed");
   if (!ribbed) return null;
   const pricing = categoryPricing(ribbed);
@@ -485,7 +485,8 @@ function buildRebarPriceBridge(rebar?: {
   return {
     href: subcategoryHref("rebar", "ribbed"),
     simpleHref: subcategoryHref("rebar", "simple"),
-    date: ribbed.summary.date,
+    fetchedAt: ribbed.fetchedAt ?? snapshotFetchedAt,
+    carriedForward: ribbed.carriedForward === true,
     min: pricing.min,
     max: pricing.max,
     average: pricing.average,
@@ -510,17 +511,14 @@ export function buildGuideReference(
     }
   }
 
-  const allCategories = snapshot.catalogs.flatMap((c) => c.categories);
-  const sourceDateLabel =
-    allCategories.map((category) => category.summary.date).find(Boolean) ?? "";
   const sourceDateIso = snapshot.fetchedAt;
 
   return {
-    sourceDateLabel,
+    sourceDateLabel: formatCatalogFetchedAt(sourceDateIso),
     sourceDateIso,
     rebarTables: rebarCatalog ? buildRebarTables(rebarCatalog) : [],
     rebarMillTable: buildRebarMillWeightTable(rebarCatalog),
-    ribbedPriceBridge: buildRebarPriceBridge(rebarCatalog),
+    ribbedPriceBridge: buildRebarPriceBridge(rebarCatalog, sourceDateIso),
     beamTable: beamCatalog
       ? buildBeamTable(beamCatalog)
       : {

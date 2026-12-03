@@ -12,12 +12,15 @@ const { act, cleanup, fireEvent, render, screen, waitFor, within } = await impor
 );
 const userEvent = (await import("@testing-library/user-event")).default;
 const { PriceCatalog } = await import("../app/CatalogPrices.tsx");
+const { CategoryOverview } = await import("../app/CategoryOverview.tsx");
+const { SteelPriceOverview } = await import("../app/SteelPriceOverview.tsx");
 const { RebarWeightCalculator } = await import(
   "../app/RebarWeightCalculator.tsx"
 );
 const App = (await import("../app/App.tsx")).default;
 const { Breadcrumb } = await import("../app/Breadcrumb.tsx");
-const { loadGroupCatalog } = await import("../app/catalog-reader.ts");
+const { buildOverviewSummaries, loadGroupCatalog, primeCatalogReader, resetCatalogReader } =
+  await import("../app/catalog-reader.ts");
 const { formatPersianNumber } = await import("../app/persian-numbers.mjs");
 
 afterEach(cleanup);
@@ -114,6 +117,29 @@ test("the carried-forward category labels its own last retrieval time", () => {
   assert.doesNotMatch(summary.textContent, /امروز/);
   assert.equal(summary.querySelector("time").dateTime, fetchedAt);
   assert.equal(container.querySelector(".price-source-card time").dateTime, fetchedAt);
+});
+
+test("category and home overviews identify carried-forward prices", () => {
+  const fetchedAt = "2026-07-26T10:00:00.000Z";
+  const data = { ...catalog.categories[0], fetchedAt, carriedForward: true };
+  const snapshot = { ...catalog, catalogs: [{ ...catalog, categories: [data, catalog.categories[1]] }] };
+  primeCatalogReader({ snapshot, overview: buildOverviewSummaries(snapshot) });
+  try {
+    const categoryOverview = render(React.createElement(CategoryOverview, { groupId: "rebar" }));
+    const datedCells = categoryOverview.container.querySelectorAll(".overview-cell-price time");
+    assert.equal(datedCells.length, 1);
+    assert.equal(datedCells[0].dateTime, fetchedAt);
+    assert.match(datedCells[0].parentElement.textContent, /آخرین دریافت موفق/);
+    categoryOverview.unmount();
+
+    const { container } = render(React.createElement(SteelPriceOverview));
+    const markedRanges = [...container.querySelectorAll(".overview-cell-price")].filter(
+      (cell) => cell.textContent.includes("از دریافت قبلی‌اند"),
+    );
+    assert.equal(markedRanges.length, 1);
+  } finally {
+    resetCatalogReader();
+  }
 });
 
 /*

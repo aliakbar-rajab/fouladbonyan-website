@@ -37,7 +37,7 @@ export function BeamTypesGuide({ reference }: { reference: GuideReference }) {
           captionLabel="جدول مقایسه انواع تیرآهن در کاتالوگ امروز"
           caption={
             <>
-              برداشت‌شده از داده قیمت{" "}
+              برداشت‌شده از نسخهٔ کاتالوگ{" "}
               <time dateTime={reference.sourceDateIso}>
                 {reference.sourceDateLabel}
               </time>

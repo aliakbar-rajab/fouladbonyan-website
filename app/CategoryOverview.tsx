@@ -6,6 +6,7 @@ import {
 import type { CatalogCategory } from "./catalog-types";
 import { formatPersianNumber } from "./persian-numbers.mjs";
 import {
+  formatCatalogFetchedAt,
   presentPriceMovement,
   presentPriceRange,
 } from "./catalog-presentation";
@@ -69,12 +70,22 @@ function CategoryOverviewRow({
         </span>
       </td>
       <td className="overview-cell-price">
-        <span
-          className={price.available ? "price-range" : "price-call"}
-          dir="rtl"
-        >
-          {price.text}
-          {price.suffix ? <small> {price.suffix}</small> : null}
+        <span className="price-range-group">
+          <span
+            className={price.available ? "price-range" : "price-call"}
+            dir="rtl"
+          >
+            {price.text}
+            {price.suffix ? <small> {price.suffix}</small> : null}
+          </span>
+          {category.carriedForward && category.fetchedAt ? (
+            <small>
+              آخرین دریافت موفق{" "}
+              <time dateTime={category.fetchedAt}>
+                {formatCatalogFetchedAt(category.fetchedAt)}
+              </time>
+            </small>
+          ) : null}
         </span>
       </td>
       <td className="overview-cell-unit">
@@ -124,7 +135,7 @@ function CategoryOverviewContent({
         <h3>انواع {catalog.label}</h3>
         <p>
           {group?.intro ??
-            `دسته‌بندی‌های ${catalog.label} به همراه بازه قیمت روز هر نوع. برای مشاهده جدول کامل کارخانه‌ها، سایزها و استعلام لحظه‌ای، روی هر ردیف کلیک کنید.`}
+            `دسته‌بندی‌های ${catalog.label} به همراه بازه قیمت هر نوع. برای مشاهده جدول کامل کارخانه‌ها، سایزها و استعلام لحظه‌ای، روی هر ردیف کلیک کنید.`}
         </p>
       </div>
 
@@ -142,7 +153,7 @@ function CategoryOverviewContent({
             <tr>
               <th scope="col">نوع {catalog.label}</th>
               <th scope="col">تعداد کارخانه/گرید و سایز</th>
-              <th scope="col">حدود قیمت روز</th>
+              <th scope="col">بازه قیمت</th>
               <th scope="col">واحد</th>
               <th scope="col">وضعیت بازار</th>
               <th scope="col">دسترسی و استعلام</th>

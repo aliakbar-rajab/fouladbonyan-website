@@ -403,6 +403,7 @@ export type CategoryPriceOverview = {
   image: string;
   description: string;
   priceRanges: OverviewPriceRange[];
+  carriedForward?: boolean;
   date: string;
   status: string;
   percent: number;
@@ -441,6 +442,7 @@ function summariseGroup(
     // the home page. See crediblePricedRows for why the judgement cannot be
     // made across the pooled group.
     priceRanges: priceRangesByUnit(categoriesCrediblePricedRows(categories)),
+    carriedForward: categories.some((category) => category.carriedForward),
     date: summarizeCatalogDates(summaries),
     status: trend.status,
     percent: trend.percent,

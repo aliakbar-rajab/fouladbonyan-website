@@ -16,7 +16,7 @@ export function UnitsGuide({ reference }: { reference: GuideReference }) {
         <GuideTableWrap label="جدول واحدهای قیمت‌گذاری مقاطع فولادی">
           <table className="guide-table">
             <caption>
-              برداشت‌شده از داده قیمت{" "}
+              برداشت‌شده از نسخهٔ کاتالوگ{" "}
               <time dateTime={reference.sourceDateIso}>
                 {reference.sourceDateLabel}
               </time>

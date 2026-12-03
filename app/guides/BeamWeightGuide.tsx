@@ -40,7 +40,7 @@ export function BeamWeightGuide({ reference }: { reference: GuideReference }) {
           <table className="guide-table">
             <caption>
               وزن اعلامی کارخانه برای هر شاخه — {fa(beamTable.rows.length)} ردیف
-              سایز، برداشت‌شده از داده{" "}
+              سایز، برداشت‌شده از نسخهٔ کاتالوگ{" "}
               <time dateTime={reference.sourceDateIso}>
                 {reference.sourceDateLabel}
               </time>

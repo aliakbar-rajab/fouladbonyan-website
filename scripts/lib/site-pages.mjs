@@ -62,6 +62,15 @@ async function describeRoute(route, siteUrl, { guideReference } = {}) {
   };
 }
 
+function latestCategoryRetrieval(categories, snapshotFetchedAt) {
+  const dates = categories.map((category) => category.fetchedAt ?? snapshotFetchedAt);
+  return dates.length
+    ? dates.reduce((latest, time) =>
+        Date.parse(time) > Date.parse(latest) ? time : latest,
+      )
+    : snapshotFetchedAt;
+}
+
 /**
  * Compiles the site's page descriptors: the homepage, every catalog group and
  * subcategory, contact, the info pages, the guide index and the guides.
@@ -122,11 +131,7 @@ export async function collectSitePageDescriptors({
           (category) => category.id === catalog.initialCategoryId,
         )
       : catalog.categories;
-    const groupFetchedAt = datedCategories
-      .map((category) => category.fetchedAt ?? catalog.fetchedAt)
-      .reduce((latest, time) =>
-        Date.parse(time) > Date.parse(latest) ? time : latest,
-      );
+    const groupFetchedAt = latestCategoryRetrieval(datedCategories, catalog.fetchedAt);
     const { spec: groupSpec, descriptor: describedGroup } =
       await describe(groupRoute);
     pages.push({
@@ -243,12 +248,17 @@ export async function collectSitePageDescriptors({
       kind: "guide",
       guide: key,
     });
+    const datasetCategories = key === "rebar-weight-chart"
+      ? snapshot.catalogs.find((catalog) => catalog.id === "rebar")?.categories.filter(
+          (category) => reference.rebarTables.some((table) => table.id === category.id),
+        )
+      : undefined;
     const datasetSchema = spec.hasDataset
       ? buildDatasetJsonLd({
           name: spec.article.headline,
           description: described.description,
           url: described.pageUrl,
-          dateModified: snapshot.fetchedAt,
+          dateModified: latestCategoryRetrieval(datasetCategories ?? [], snapshot.fetchedAt),
           siteUrl,
         })
       : "";
