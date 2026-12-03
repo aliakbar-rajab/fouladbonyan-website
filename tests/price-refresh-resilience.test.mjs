@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -31,10 +31,11 @@ function fakeProductItem(index, titlePrefix = "میلگرد") {
   };
 }
 
-function fakeCatalogHtml({ length = 120, title = "تست" } = {}) {
+function fakeCatalogHtml({ length = 120, title = "تست", duplicateId = false } = {}) {
   const products = Array.from({ length }, (_, index) =>
     fakeProductItem(index, title),
   );
+  if (duplicateId) products[1].id = products[0].id;
   const shopData = {
     title,
     products: [{ title: "کارخانه تست", productsitem: products }],
@@ -132,7 +133,13 @@ test("local refresh preserves retry-after, malformed-source, and no-fallback fai
   });
 });
 
-test("local refresh keeps the prior valid category when one source fails", async () => {
+test("local refresh isolates an invalid category and preserves its legacy retrieval time across runs", async (t) => {
+  t.mock.method(globalThis, "setTimeout", (fn) => {
+    queueMicrotask(fn);
+    return 0;
+  });
+  t.mock.method(console, "warn", () => {});
+
   await withTempOutput(async (outputPath) => {
     const allOkFetch = async () =>
       new Response(fakeCatalogHtml(), { status: 200 });
@@ -142,25 +149,41 @@ test("local refresh keeps the prior valid category when one source fails", async
     });
     assert.ok(initial.catalogs.length >= 8);
 
+    const priorFetchedAt = "2026-07-01T10:00:00.000Z";
+    initial.fetchedAt = priorFetchedAt;
+    for (const catalog of initial.catalogs) {
+      for (const category of catalog.categories) delete category.fetchedAt;
+    }
+    await writeFile(outputPath, JSON.stringify(initial));
+    const priorCategory = initial.catalogs[0].categories.find((category) => category.id === "simple");
+
     const partialFailureFetch = async (url) => {
       const decoded = decodeURIComponent(url);
       if (decoded.includes("میلگرد-ساده")) {
-        return new Response("Upstream 503", { status: 503 });
+        return new Response(fakeCatalogHtml({ duplicateId: true }), { status: 200 });
       }
       return new Response(fakeCatalogHtml(), { status: 200 });
     };
 
-    const warnings = [];
-    const { snapshot, diagnostics } = await updateLocalPriceSnapshot({
-      outputPath,
-      fetchImpl: partialFailureFetch,
-      onWarning: (message) => warnings.push(message),
-    });
-
-    assert.equal(diagnostics.fallbackCategories, 1);
-    assert.equal(warnings.length, 1);
-    assert.match(warnings[0], /ایزوله‌سازی خطا.*میلگرد ساده/);
-    assert.deepEqual(JSON.parse(await readFile(outputPath, "utf8")), snapshot);
+    for (let run = 0; run < 2; run += 1) {
+      const { snapshot, diagnostics } = await updateLocalPriceSnapshot({
+        outputPath,
+        fetchImpl: partialFailureFetch,
+        onWarning: () => {},
+      });
+      assert.equal(diagnostics.fallbackCategories, 1);
+      assert.match(diagnostics.warnings[0].error, /شناسه ردیف تکراری/);
+      assert.deepEqual(snapshot.catalogs[0].categories.find((category) => category.id === "simple"), {
+        ...priorCategory,
+        fetchedAt: priorFetchedAt,
+        carriedForward: true,
+      });
+      const fresh = snapshot.catalogs[0].categories.find((category) => category.id === "ribbed");
+      assert.ok(Date.parse(fresh.fetchedAt) > Date.parse(priorFetchedAt));
+      assert.ok(Date.parse(fresh.fetchedAt) <= Date.parse(snapshot.fetchedAt));
+      assert.equal(fresh.carriedForward, undefined);
+      assert.deepEqual(JSON.parse(await readFile(outputPath, "utf8")), snapshot);
+    }
   });
 });
 

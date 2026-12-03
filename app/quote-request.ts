@@ -163,6 +163,7 @@ export type QuotePieceOptionChoice = {
   label: string;
   unit: string;
   priceToman: number;
+  priceFetchedAt: string;
 };
 
 /** Raw input for one quote line item from the client form. */
@@ -224,6 +225,7 @@ export type QuoteItemEstimate = {
   availableUnits: QuoteUnit[];
   isPieceUnit: boolean;
   unitPriceTomanPerKg: number | null;
+  priceFetchedAt: string | null;
   estimate: QuoteLineEstimate;
 };
 
@@ -256,6 +258,7 @@ export type GeneratedQuoteItem = {
   dimensions: string;
   unitPriceRial: number | null;
   totalRial: number | null;
+  priceFetchedAt: string | null;
 };
 
 /** Final printable invoice document model. */
@@ -349,6 +352,7 @@ export type QuoteRequest = {
 type ProductPricingBaseline = {
   product: QuoteProductName;
   unitPriceTomanPerKg: number;
+  priceFetchedAt: string;
   pieceOptions: QuotePieceOptionChoice[];
   branchWeight?: BranchWeightFormula;
 };
@@ -373,6 +377,7 @@ function extractKilogramPrices(category: CatalogCategory): number[] {
 function extractPieceOptions(
   category: CatalogCategory | undefined,
   unit: string,
+  catalogFetchedAt: string,
 ): QuotePieceOptionChoice[] {
   if (!category) return [];
 
@@ -388,6 +393,7 @@ function extractPieceOptions(
       label: localizeCatalogValue(row.title),
       unit,
       priceToman: row.price,
+      priceFetchedAt: category.fetchedAt ?? catalogFetchedAt,
     }));
 }
 
@@ -425,6 +431,9 @@ function extractPricingBaselines(
     const catalog = catalogs.get(src.group);
     if (!catalog) continue;
 
+    const catalogFetchedAt = Array.isArray(source)
+      ? catalog.fetchedAt
+      : source?.fetchedAt ?? catalog.fetchedAt;
     const categoryOf = (id: string) =>
       catalog.categories.find((category) => category.id === id);
 
@@ -437,12 +446,14 @@ function extractPricingBaselines(
     if (!prices.length) continue;
 
     const pieceOptions = (src.pieceSources ?? []).flatMap(
-      ({ categoryId, unit }) => extractPieceOptions(categoryOf(categoryId), unit),
+      ({ categoryId, unit }) =>
+        extractPieceOptions(categoryOf(categoryId), unit, catalogFetchedAt),
     );
 
     baselines[product] = {
       product,
       unitPriceTomanPerKg: averageToman(prices),
+      priceFetchedAt: pricedCategory.fetchedAt ?? catalogFetchedAt,
       pieceOptions,
       ...(src.branchWeight ? { branchWeight: src.branchWeight } : {}),
     };
@@ -673,6 +684,9 @@ function evaluateItemEstimate(
      * printed sheet's «مبلغ واحد» column.
      */
     unitPriceTomanPerKg,
+    priceFetchedAt: approximateTotalToman === null
+      ? null
+      : pieceOption?.priceFetchedAt ?? baseline?.priceFetchedAt ?? null,
   };
 
   return {
@@ -914,7 +928,7 @@ const persianDateFormatter = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
   timeZone: "Asia/Tehran",
 });
 
-const formatPersianDate = (date: Date) => persianDateFormatter.format(date);
+export const formatQuoteDate = (date: Date) => persianDateFormatter.format(date);
 
 function priceLineDescription(priced: QuoteItemEstimate): string {
   const { approximateTotalToman, pieceOption, weightInKg } = priced;
@@ -945,10 +959,12 @@ function buildQuoteMessage(
     `شماره تماس: ${contact.phone.trim()}`,
     "",
     `کالاهای درخواست (${formatPersianNumber(items.length)} کالا):`,
-    ...items.map(
-      (priced, index) =>
-        `${formatPersianNumber(index + 1)}) ${priced.product.trim()} | ${priced.quantity.trim()} ${priced.effectiveUnit} | ابعاد/استاندارد: ${priced.dimensions.trim() || "اعلام نشده"}${priceLineDescription(priced)}`,
-    ),
+    ...items.map((priced, index) => {
+      const date = priced.priceFetchedAt
+        ? ` | تاریخ دریافت قیمت ${formatQuoteDate(new Date(priced.priceFetchedAt))}`
+        : "";
+      return `${formatPersianNumber(index + 1)}) ${priced.product.trim()} | ${priced.quantity.trim()} ${priced.effectiveUnit} | ابعاد/استاندارد: ${priced.dimensions.trim() || "اعلام نشده"}${priceLineDescription(priced)}${date}`;
+    }),
     "",
     `جمع تقریبی: ${
       totals.hasAnyPriced ? formatToman(totals.totalToman) : "محاسبه نشده"
@@ -1018,6 +1034,7 @@ function buildQuoteDocument(
       dimensions: priced.dimensions,
       unitPriceRial: priced.unitPriceRial,
       totalRial: priced.approximateTotalRial,
+      priceFetchedAt: priced.priceFetchedAt,
     })),
     totalRial: hasSafePayable ? totals.totalRial : 0,
     pricedItemCount: hasSafePayable ? totals.pricedItemCount : 0,
@@ -1104,7 +1121,7 @@ export function createQuoteRequest(
     });
     const { items, totals } = estimateItems(request.items);
     const message = buildQuoteMessage(normalizedContact, items, totals);
-    const date = formatPersianDate(now());
+    const date = formatQuoteDate(now());
     const number = validation.isValid ? takeQuoteNumber(date, storage) : "";
     const document = buildQuoteDocument(
       normalizedContact,

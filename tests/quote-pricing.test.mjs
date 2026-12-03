@@ -40,6 +40,7 @@ function makeGroupCatalog(id, categories, { taxRate = null } = {}) {
     categories: categories.map((category) => ({
       id: category.id,
       label: category.label ?? category.id,
+      fetchedAt: category.fetchedAt,
       groupingLabel: "کارخانه",
       specificationLabel: "سایز",
       sourceTitle: category.label ?? category.id,
@@ -488,6 +489,37 @@ test("estimateItems computes accurate Toman, Rial, and line-estimate hints/rates
       hint: "برای مشاهده برآورد، مقدار معتبر بزرگ‌تر از صفر وارد کنید.",
     },
   );
+});
+
+test("a quote keeps the retrieval date of each priced reference, including its selected piece category", () => {
+  const weightFetchedAt = "2026-08-27T00:00:00.000Z";
+  const pieceFetchedAt = "2026-07-25T10:00:00.000Z";
+  const snapshot = makeSnapshot([makeGroupCatalog("pipe", [
+    {
+      id: "industrial-pipe",
+      fetchedAt: weightFetchedAt,
+      rows: [{ id: 20, unit: "کیلوگرم", price: 45_000, size: "2", title: "لوله ۲" }],
+    },
+    {
+      id: "api-pipe",
+      fetchedAt: pieceFetchedAt,
+      rows: [{ id: 30, unit: "شاخه", price: 55_000, size: "3", title: "لوله ۳" }],
+    },
+  ])]);
+  const request = createQuoteRequest(snapshot, { storage: makeMemoryStorage() });
+  const result = request.evaluateRequest({
+    contact,
+    acceptDisclaimer: true,
+    items: [
+      { id: 1, product: "لوله فولادی", quantity: "1", unit: "تن" },
+      { id: 2, product: "لوله فولادی", quantity: "1", unit: "شاخه", pieceOptionKey: "api-pipe:30" },
+      { id: 3, product: "سایر محصولات فولادی", quantity: "1", unit: "تن" },
+    ],
+  });
+  const expected = [weightFetchedAt, pieceFetchedAt, null];
+  assert.deepEqual(result.items.map((item) => item.priceFetchedAt), expected);
+  assert.deepEqual(result.document.items.map((item) => item.priceFetchedAt), expected);
+  assert.match(result.message, /تاریخ دریافت قیمت ۱۴۰۵\/۰۵\/۰۳/);
 });
 
 test("estimateItems aggregates multi-item totals and item counts", () => {

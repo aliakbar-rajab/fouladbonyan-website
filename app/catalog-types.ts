@@ -53,6 +53,9 @@ export type CatalogCategory = {
   specificationLabel: string;
   sourceTitle: string;
   sourceUrl: string;
+  /** Latest successful retrieval. Legacy snapshots recorded only the enclosing fetchedAt. */
+  fetchedAt?: string;
+  carriedForward?: boolean;
   summary: {
     date: string;
     min: number;

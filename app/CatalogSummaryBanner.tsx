@@ -3,7 +3,11 @@ import { categoryPricing } from "./catalog-pricing.mjs";
 import type { CatalogCategory } from "./catalog-types";
 import { ContactLink } from "./ContactLink";
 import { toPersianDigits } from "./persian-numbers.mjs";
-import { presentPrice, presentPriceMovement } from "./catalog-presentation";
+import {
+  formatCatalogFetchedAt,
+  presentPrice,
+  presentPriceMovement,
+} from "./catalog-presentation";
 import { QUOTE_FORM_HREF } from "./site-route";
 import { siteConfig } from "./site-config";
 
@@ -24,8 +28,6 @@ export function CatalogSummaryBanner({
   taxIncluded: boolean;
   taxRate: number;
 }) {
-  const summaryPrice = (price: number) =>
-    presentPrice(price, { taxIncluded, taxRate }).text;
   const movement = presentPriceMovement(
     category.summary.status,
     category.summary.percent,
@@ -43,6 +45,18 @@ export function CatalogSummaryBanner({
    * single row's price.
    */
   const pricing = useMemo(() => categoryPricing(category), [category]);
+  const options = {
+    unit: pricing.kind === "range" ? pricing.unit : undefined,
+    taxIncluded,
+    taxRate,
+  };
+  const prices = pricing.kind === "range"
+    ? {
+        min: presentPrice(pricing.min, options),
+        max: presentPrice(pricing.max, options),
+        average: presentPrice(pricing.average, options),
+      }
+    : null;
 
   return (
     <section
@@ -52,10 +66,17 @@ export function CatalogSummaryBanner({
       <h3 id={`catalog-price-title-${category.id}`}>
         قیمت {category.label}
       </h3>
+      {category.carriedForward ? (
+        <p>
+          <strong>آخرین دریافت موفق قیمت‌ها</strong>{" "}
+          <time dateTime={fetchedAt}>{formatCatalogFetchedAt(fetchedAt)}</time>
+          {" "}بود. داده‌های این صفحه از همان دریافت هستند.
+        </p>
+      ) : null}
       {pricing.kind === "unavailable" ? (
         <div className="zero-price-inquiry-card" role="region" aria-label={`استعلام فوری ${category.label}`}>
           <p>
-            قیمت عددی {category.label} امروز اعلام نشده است. برای استعلام قیمت
+            قیمت عددی {category.label} اعلام نشده است. برای استعلام قیمت
             روز، موجودی ضخامت/سایز و ثبت سفارش با واحد فروش تماس بگیرید یا
             درخواست پیش‌فاکتور ثبت کنید.
           </p>
@@ -78,19 +99,18 @@ export function CatalogSummaryBanner({
         </div>
       ) : pricing.kind === "mixed" ? (
         <p>
-          قیمت‌های {category.label} با واحدهای فروش متفاوت ثبت شده‌اند؛
+          قیمت‌های {category.label} واحد فروش یکسان و مشخصی ندارند؛
           مبلغ و واحد هر ردیف را در جدول بررسی کنید.
         </p>
-      ) : (
+      ) : prices && (
         <>
           <p>
-            قیمت {category.label} امروز{" "}
-            <time dateTime={fetchedAt}>
-              {toPersianDigits(category.summary.date)}
-            </time>{" "}
-            در بازه‌ای
-            بین <b>{summaryPrice(pricing.min)}</b> تا{" "}
-            <b>{summaryPrice(pricing.max)}</b> تومان
+            قیمت {category.label}
+            {!category.carriedForward && category.summary.date
+              ? ` (${toPersianDigits(category.summary.date)})`
+              : ""}
+            {" "}در بازه‌ای بین <b>{prices.min.text}</b> تا{" "}
+            <b>{prices.max.text}</b> {prices.max.suffix}
             {taxIncluded
               ? " (با احتساب ارزش افزوده) "
               : " (بدون احتساب ارزش افزوده) "}
@@ -100,14 +120,14 @@ export function CatalogSummaryBanner({
             <article className="is-max">
               <StatMarker type="max" />
               <span>بیشترین قیمت</span>
-              <strong>{summaryPrice(pricing.max)}</strong>
-              <small>تومان</small>
+              <strong>{prices.max.text}</strong>
+              <small>{prices.max.suffix}</small>
             </article>
             <article className="is-min">
               <StatMarker type="min" />
               <span>کمترین قیمت</span>
-              <strong>{summaryPrice(pricing.min)}</strong>
-              <small>تومان</small>
+              <strong>{prices.min.text}</strong>
+              <small>{prices.min.suffix}</small>
             </article>
             <article className="is-change">
               <StatMarker type="change" />
@@ -118,8 +138,8 @@ export function CatalogSummaryBanner({
             <article className="is-average">
               <StatMarker type="average" />
               <span>میانگین قیمت بازار</span>
-              <strong>{summaryPrice(pricing.average)}</strong>
-              <small>تومان</small>
+              <strong>{prices.average.text}</strong>
+              <small>{prices.average.suffix}</small>
             </article>
           </div>
         </>

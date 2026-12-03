@@ -12,7 +12,10 @@ import {
 import {
   toPersianDigits,
 } from "../../app/persian-numbers.mjs";
-import { validateCatalogSnapshot } from "../../app/catalog-validation.mjs";
+import {
+  validateCatalogCategory,
+  validateCatalogSnapshot,
+} from "../../app/catalog-validation.mjs";
 import { summarisePricedRows } from "../../app/catalog-pricing.mjs";
 import { normalizeCatalogTrend } from "../../app/catalog-trend.mjs";
 import {
@@ -260,7 +263,10 @@ async function fetchCategoryOnce(source, fetchImpl) {
   }
 
   const html = await response.text();
-  return parseCatalogPage(html, source);
+  const fetchedAt = new Date().toISOString();
+  const category = { ...parseCatalogPage(html, source), fetchedAt };
+  validateCatalogCategory(category, source.id);
+  return category;
 }
 
 async function fetchCategory(source, fetchImpl = fetch) {
@@ -295,13 +301,16 @@ async function fetchCategory(source, fetchImpl = fetch) {
 
 async function fetchCategoriesWithDiagnostics(sources, options = {}) {
   const {
-    fallbackCategories = [],
+    fallbackSnapshot,
     fetchImpl = fetch,
     onWarning = null,
   } = options;
 
+  const fallbackCategories = Array.isArray(fallbackSnapshot?.catalogs)
+    ? fallbackSnapshot.catalogs.flatMap((catalog) => catalog?.categories ?? [])
+    : [];
   const fallbackMap = new Map(
-    (fallbackCategories ?? []).map((category) => [
+    fallbackCategories.map((category) => [
       category?.id === "wire" ? "steel-wire" : category?.id,
       category?.id === "wire" ? { ...category, id: "steel-wire" } : category,
     ]),
@@ -323,7 +332,32 @@ async function fetchCategoriesWithDiagnostics(sources, options = {}) {
           return { category, fresh: true };
         } catch (error) {
           const fallback = fallbackMap.get(source.id);
-          if (fallback) {
+          if (fallback?.label === source.label) {
+            const { fetchedAt = fallbackSnapshot.fetchedAt } = fallback;
+            const category = {
+              ...fallback,
+              fetchedAt,
+              carriedForward: true,
+              summary: {
+                ...fallback.summary,
+                ...normalizeCatalogTrend(
+                  fallback.summary?.status,
+                  fallback.summary?.percent,
+                ),
+              },
+              factories: fallback.factories?.map((factory) => ({
+                ...factory,
+                rows: factory.rows?.map((row) => ({
+                  ...row,
+                  ...normalizeCatalogTrend(row.status, row.percent),
+                })),
+              })),
+            };
+            validateCatalogCategory(
+              category,
+              source.id,
+              fallbackSnapshot.fetchedAt,
+            );
             const warningMsg = `[ایزوله‌سازی خطا] دریافت دسته «${source.label}» (${source.id}) پس از ${FETCH_ATTEMPTS} تلاش ناموفق بود (${error.message}). از داده‌های معتبر قبلی استفاده شد.`;
             warnings.push({
               sourceId: source.id,
@@ -337,7 +371,7 @@ async function fetchCategoriesWithDiagnostics(sources, options = {}) {
               console.warn(warningMsg);
             }
             return {
-              category: fallback,
+              category,
               fresh: false,
               fallback: true,
               error: error.message,
@@ -350,23 +384,7 @@ async function fetchCategoriesWithDiagnostics(sources, options = {}) {
     results.push(...batchResults);
   }
 
-  const categories = results.map((item) => ({
-    ...item.category,
-    summary: {
-      ...item.category.summary,
-      ...normalizeCatalogTrend(
-        item.category.summary?.status,
-        item.category.summary?.percent,
-      ),
-    },
-    factories: item.category.factories.map((factory) => ({
-      ...factory,
-      rows: factory.rows.map((row) => ({
-        ...row,
-        ...normalizeCatalogTrend(row.status, row.percent),
-      })),
-    })),
-  }));
+  const categories = results.map(({ category }) => category);
 
   const diagnostics = {
     total: sources.length,
@@ -387,9 +405,6 @@ async function fetchCategoriesWithDiagnostics(sources, options = {}) {
 async function buildCatalogSnapshot(options = {}) {
   const {
     fallbackSnapshot,
-    fallbackCategories = fallbackSnapshot?.catalogs?.flatMap(
-      (catalog) => catalog.categories ?? [],
-    ) ?? [],
     fetchImpl,
     onWarning,
   } = options;
@@ -404,7 +419,7 @@ async function buildCatalogSnapshot(options = {}) {
   const allSources = catalogs.flatMap((catalog) => catalog.sources);
   const { categories: fetched, diagnostics } =
     await fetchCategoriesWithDiagnostics(allSources, {
-      fallbackCategories,
+      fallbackSnapshot,
       fetchImpl,
       onWarning,
     });

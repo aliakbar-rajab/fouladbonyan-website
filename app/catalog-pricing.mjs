@@ -190,21 +190,23 @@ export function categoryPricing(category) {
     for (const row of factory.rows) {
       if (!isPricedRow(row)) continue;
       pricedRows.push(row);
-      if (row.unit) unitSet.add(row.unit);
+      unitSet.add(row.unit?.trim() ?? "");
     }
   }
 
   if (!pricedRows.length) return { kind: "unavailable" };
 
-  const units = [...unitSet];
-  if (units.length !== 1) return { kind: "mixed", units };
+  if (unitSet.size !== 1 || unitSet.has("")) {
+    return { kind: "mixed", units: [...unitSet].filter(Boolean) };
+  }
+  const [unit] = unitSet;
 
   const summary = summarisePricedRows(crediblePricedRows(pricedRows));
   if (summary.min <= 0 || summary.max <= 0) return { kind: "unavailable" };
 
   return {
     kind: "range",
-    unit: units[0],
+    unit,
     min: summary.min,
     max: summary.max,
     average: summary.average,

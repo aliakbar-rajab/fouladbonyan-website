@@ -10,6 +10,7 @@ import { scopeCatalogSnapshot } from "../../app/catalog-reader.ts";
 import {
   buildRedirectsFile,
   catalogCollectionItems,
+  isDirectCatalogRoute,
   pagePayloadIds,
   pageSpec,
   siteRedirectRoutes,
@@ -102,7 +103,6 @@ export async function collectSitePageDescriptors({
   for (const group of productGroups) {
     const groupSnapshot = scopeCatalogSnapshot(snapshot, group.id);
     const [catalog] = groupSnapshot.catalogs;
-    const lastmod = catalog.fetchedAt.slice(0, 10);
     const heroPreload = buildHeroPreloadTag(group);
 
     const catalogPayloads = [
@@ -117,11 +117,21 @@ export async function collectSitePageDescriptors({
 
     // Category landing page
     const groupRoute = { kind: "catalog", category: group.id };
+    const datedCategories = isDirectCatalogRoute(groupRoute)
+      ? catalog.categories.filter(
+          (category) => category.id === catalog.initialCategoryId,
+        )
+      : catalog.categories;
+    const groupFetchedAt = datedCategories
+      .map((category) => category.fetchedAt ?? catalog.fetchedAt)
+      .reduce((latest, time) =>
+        Date.parse(time) > Date.parse(latest) ? time : latest,
+      );
     const { spec: groupSpec, descriptor: describedGroup } =
       await describe(groupRoute);
     pages.push({
       ...describedGroup,
-      lastmod,
+      lastmod: groupFetchedAt.slice(0, 10),
       ogImage: groupOgImage,
       ogImageAlt: groupSpec.ogImageAlt,
       ...ogImageSize,
@@ -133,7 +143,7 @@ export async function collectSitePageDescriptors({
         description: describedGroup.description,
         pageUrl: describedGroup.pageUrl,
         siteUrl,
-        dateModified: catalog.fetchedAt,
+        dateModified: groupFetchedAt,
         items: catalogCollectionItems(groupRoute, catalog, siteUrl),
       })}${groupSpec.faqs.length ? buildFaqJsonLd(groupSpec.faqs) : ""}`,
     });
@@ -143,6 +153,7 @@ export async function collectSitePageDescriptors({
       group.id,
       catalog.categories,
     )) {
+      const fetchedAt = sub.fetchedAt ?? catalog.fetchedAt;
       const subcategoryPayloads = [
         menuPayload,
         {
@@ -161,7 +172,7 @@ export async function collectSitePageDescriptors({
         await describe(subRoute);
       pages.push({
         ...describedSub,
-        lastmod,
+        lastmod: fetchedAt.slice(0, 10),
         ogImage: groupOgImage,
         ogImageAlt: subSpec.ogImageAlt,
         ...ogImageSize,
@@ -173,7 +184,7 @@ export async function collectSitePageDescriptors({
           description: describedSub.description,
           pageUrl: describedSub.pageUrl,
           siteUrl,
-          dateModified: catalog.fetchedAt,
+          dateModified: fetchedAt,
           items: catalogCollectionItems(subRoute, catalog, siteUrl),
         })}${subSpec.faqs.length ? buildFaqJsonLd(subSpec.faqs) : ""}`,
       });

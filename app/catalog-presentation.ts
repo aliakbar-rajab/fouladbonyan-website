@@ -36,6 +36,16 @@ export const PRICE_UNAVAILABLE_TEXT = "تماس بگیرید";
  */
 export const PRICE_PENDING_TEXT = "در حال به‌روزرسانی…";
 
+const fetchedDateFormatter = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "Asia/Tehran",
+});
+
+export function formatCatalogFetchedAt(fetchedAt: string) {
+  return fetchedDateFormatter.format(new Date(fetchedAt));
+}
+
 /** The currency every catalog price is quoted in (CONTEXT.md, toman). */
 const CURRENCY = "تومان";
 

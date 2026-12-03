@@ -16,6 +16,7 @@ import {
 import { onPrerenderActivate, takeQuoteHandoff } from "./page-load-handoff";
 import {
   createQuoteRequest,
+  formatQuoteDate,
   isQuoteProduct,
   isQuoteUnit,
   quoteDisclaimer,
@@ -533,6 +534,14 @@ export function QuoteRequestForm() {
                           <Amount value={estimate.total} />
                         </strong>
                         {estimate.rate ? <span>{estimate.rate}</span> : null}
+                        {priced.priceFetchedAt ? (
+                          <span>
+                            تاریخ دریافت قیمت{" "}
+                            <time dateTime={priced.priceFetchedAt}>
+                              {formatQuoteDate(new Date(priced.priceFetchedAt))}
+                            </time>
+                          </span>
+                        ) : null}
                       </>
                     ) : (
                       <strong>

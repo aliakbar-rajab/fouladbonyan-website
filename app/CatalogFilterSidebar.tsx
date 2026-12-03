@@ -2,15 +2,12 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { compareNumericSizeValues } from "./catalog-behavior.mjs";
 import type { CatalogCategory, GroupCatalog } from "./catalog-types";
 import { formatPersianNumber } from "./persian-numbers.mjs";
-import { localizeCatalogValue } from "./catalog-presentation";
+import {
+  formatCatalogFetchedAt,
+  localizeCatalogValue,
+} from "./catalog-presentation";
 import { PhoneIcon } from "./icons";
 import { ContactLink } from "./ContactLink";
-
-const fetchedDateFormatter = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "Asia/Tehran",
-});
 
 export function CatalogFilterSidebar({
   catalog,
@@ -38,7 +35,7 @@ export function CatalogFilterSidebar({
   const sizeSelectId = `${baseId}-size-select`;
   const fieldsId = `${baseId}-filter-fields`;
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const fetchedDate = fetchedDateFormatter.format(new Date(catalog.fetchedAt));
+  const fetchedAt = category.fetchedAt ?? catalog.fetchedAt;
   const sortedSizes = useMemo(
     () => category.filters.sizes.toSorted(compareNumericSizeValues),
     [category.filters.sizes],
@@ -109,7 +106,9 @@ export function CatalogFilterSidebar({
 
       <section className="price-source-card" aria-label="آخرین دریافت داده">
         <span>آخرین دریافت داده</span>
-        <strong>{fetchedDate}</strong>
+        <strong>
+          <time dateTime={fetchedAt}>{formatCatalogFetchedAt(fetchedAt)}</time>
+        </strong>
         <p>
           قیمت‌ها به‌صورت خودکار از مرجع عمومی بازار دریافت شده‌اند و پیش
           از خرید باید با واحد فروش تأیید شوند.

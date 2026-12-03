@@ -12,6 +12,7 @@ import {
   type InvoicePreviewController,
 } from "./quote-invoice-pages";
 import {
+  formatQuoteDate,
   quoteDisclaimer,
   type GeneratedQuote,
   type GeneratedQuoteItem,
@@ -276,6 +277,15 @@ function InvoiceSourceSheet({ quote }: { quote: GeneratedQuote }) {
                     data-row-field="description"
                   >
                     {describeItem(item)}
+                    {item.priceFetchedAt ? (
+                      <>
+                        <br />
+                        تاریخ دریافت قیمت{" "}
+                        <time dateTime={item.priceFetchedAt}>
+                          {formatQuoteDate(new Date(item.priceFetchedAt))}
+                        </time>
+                      </>
+                    ) : null}
                   </div>
                 </td>
                 <td>

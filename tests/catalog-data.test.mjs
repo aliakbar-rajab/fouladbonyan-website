@@ -59,6 +59,20 @@ test("committed price payloads pass runtime semantic validation", async () => {
   assert.equal(validateCatalogSnapshot(snapshot), snapshot);
 });
 
+test("catalog validation requires a carried-forward category's retrieval date to fit its snapshot", async () => {
+  const snapshot = await readJson("../app/data/catalog-prices.json");
+  const category = snapshot.catalogs[0].categories[0];
+  category.carriedForward = true;
+  delete category.fetchedAt;
+  assert.throws(() => validateCatalogSnapshot(snapshot), /fetchedAt/);
+
+  category.fetchedAt = new Date(Date.parse(snapshot.fetchedAt) + 1).toISOString();
+  assert.throws(() => validateCatalogSnapshot(snapshot), /fetchedAt/);
+
+  category.fetchedAt = snapshot.fetchedAt;
+  assert.doesNotThrow(() => validateCatalogSnapshot(snapshot));
+});
+
 test("validation rejects control newlines inside factory names or row fields", async () => {
   const snapshot = await readJson("../app/data/catalog-prices.json");
   for (const field of ["title", "size", "unit", "factory"]) {
@@ -506,6 +520,14 @@ test("catalog-pricing: a category with no implausible row summarises exactly as 
     { min: pricing.min, max: pricing.max, average: pricing.average },
     summarisePricedRows(rows),
   );
+});
+
+test("catalog-pricing: a priced row with no sales unit blocks a known-unit range", () => {
+  const rows = [kg(64_980), { price: 79_900, unit: "" }];
+  assert.deepEqual(categoryPricing(pricedCategory("angle", rows)), {
+    kind: "mixed",
+    units: ["کیلوگرم"],
+  });
 });
 
 test("catalog-pricing: per-unit ranges never cross Sales units", () => {

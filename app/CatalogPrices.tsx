@@ -175,7 +175,7 @@ export function PriceCatalog({
           <div className="rebar-main">
             <CatalogSummaryBanner
               category={category}
-              fetchedAt={catalog.fetchedAt}
+              fetchedAt={category.fetchedAt ?? catalog.fetchedAt}
               taxIncluded={taxIncluded}
               taxRate={catalog.taxRate}
             />

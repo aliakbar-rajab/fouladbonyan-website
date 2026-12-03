@@ -612,18 +612,26 @@ test("homepage @graph links WebSite and Organization corroborated by visible add
   const snapshot = await readJson("catalog-prices.json");
   let collectionCount = 0;
   for (const catalog of snapshot.catalogs) {
-    const pathsToCheck = [
-      `${catalog.id}/index.html`,
+    const categories = [
+      null,
       ...catalog.categories
-        .filter((c) => !isConsolidatedSubcategory(catalog.id, c.id))
-        .map((c) => `${catalog.id}/${c.id}/index.html`),
+        .filter((category) => !isConsolidatedSubcategory(catalog.id, category.id)),
     ];
-    for (const relPath of pathsToCheck) {
+    for (const category of categories) {
+      const relPath = category ? `${catalog.id}/${category.id}/index.html` : `${catalog.id}/index.html`;
+      const datedCategory = category ?? (
+        rendersCatalogOnGroupRoute(catalog.id)
+          ? catalog.categories.find((entry) => entry.id === catalog.initialCategoryId)
+          : catalog.categories.toSorted((a, b) =>
+              Date.parse(b.fetchedAt ?? snapshot.fetchedAt) - Date.parse(a.fetchedAt ?? snapshot.fetchedAt),
+            )[0]
+      );
+      const fetchedAt = datedCategory.fetchedAt ?? snapshot.fetchedAt;
       const catHtml = await readCompiled(relPath);
       const schemas = parseJsonLd(catHtml);
       const collection = schemas.find((item) => item["@type"] === "CollectionPage");
       assert.ok(collection, `${relPath} must emit CollectionPage JSON-LD`);
-      assert.equal(collection.dateModified, snapshot.fetchedAt, `${relPath} dateModified must match snapshot fetchedAt`);
+      assert.equal(collection.dateModified, fetchedAt, `${relPath} dateModified must match the displayed price data`);
       assert.equal(collection.mainEntity?.["@type"], "ItemList", `${relPath} CollectionPage must contain an ItemList`);
       assert.ok(collection.mainEntity.numberOfItems > 0, `${relPath} ItemList must be non-empty`);
       assert.doesNotMatch(

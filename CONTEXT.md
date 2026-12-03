@@ -37,15 +37,19 @@ The upstream-reported `up`, `down`, or `same` status and percentage change, pres
 _Avoid_: Availability status, local price diff, sales guarantee
 
 **Snapshot fetched time**:
-The time when Foulad Bonyan retrieved a complete market-source snapshot, shown in the shared catalog UI as «آخرین دریافت داده» with a date and time.
+The time when Foulad Bonyan assembled a complete catalog snapshot after a refresh, including any validated categories carried forward.
 _Avoid_: Source update time, market update time
+
+**Category fetched time**:
+The last successful retrieval of a product category, shown as «آخرین دریافت داده» in the shared catalog UI and «تاریخ دریافت قیمت» on the corresponding quote line. A category carried forward through one or more failed attempts keeps this time. For a legacy category without its own timestamp, use the containing snapshot’s fetched time.
+_Avoid_: Snapshot fetched time, source update time, quote document date
 
 **Source update time**:
 The time when the market source says a row or factory was last updated, shown in the shared catalog UI as «آخرین بروزرسانی».
 _Avoid_: Snapshot fetched time, scrape time
 
 **Quote document date**:
-The date when the browser generated a non-binding quote request, not a source update time, snapshot fetched time, or indication that a price is current—see [Open questions](#open-questions) for its price-freshness clarity gap.
+The date when the browser generated a non-binding quote request. The date shown with each price-backed line is the category fetched time of the prices used for that line.
 _Avoid_: Price date, source update time, snapshot fetched time
 
 **Catalog grouping**:
@@ -120,4 +124,4 @@ Source attribution is complete in the shared catalog UI used for rebar, beam, an
 
 The current all-unpriced-category summary is literal zero for min, max, and average. This conflicts with the `Price unavailable` invariant: individual missing prices use `null` because zero can be read as a real price, whereas an aggregate with no priced rows falls through to zero. Resolve the aggregate representation separately; do not change it in this session.
 
-Freshness labeling is incomplete outside the shared catalog UI: quote-request estimates show neither snapshot fetched time nor source update time. Their generated document shows only «تاریخ», the document-preparation date, which could be read as price freshness. The source-update label in the catalog UI also does not explicitly say that the time comes from the market source. Resolve these clarity gaps separately; do not change UI in this session.
+The source-update label in the catalog UI does not explicitly say that the time comes from the market source.

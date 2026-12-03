@@ -90,7 +90,7 @@ function validateSummary(summary, location, rows) {
   );
 }
 
-function validateCategory(category, location) {
+export function validateCatalogCategory(category, location, snapshotFetchedAt) {
   assert(isRecord(category), `${location} شیء نیست`);
   for (const field of ["id", "label", "groupingLabel", "specificationLabel"]) {
     assert(
@@ -98,6 +98,20 @@ function validateCategory(category, location) {
       `${location}.${field} خالی است`,
     );
   }
+  if (category.fetchedAt !== undefined || category.carriedForward === true) {
+    assert(
+      typeof category.fetchedAt === "string" &&
+        Number.isFinite(Date.parse(category.fetchedAt)) &&
+        (snapshotFetchedAt === undefined ||
+          Date.parse(category.fetchedAt) <= Date.parse(snapshotFetchedAt)),
+      `${location}.fetchedAt معتبر نیست`,
+    );
+  }
+  assert(
+    category.carriedForward === undefined ||
+      typeof category.carriedForward === "boolean",
+    `${location}.carriedForward معتبر نیست`,
+  );
   // sourceUrl is rendered straight into an href (unlike sourceHome, which
   // never reaches markup), so it gets the same scheme check as sourceHome
   // rather than just a non-empty-string check.
@@ -272,7 +286,11 @@ export function validateCatalogSnapshot(payload) {
     assert(Array.isArray(catalog.categories), `${location}.categories آرایه نیست`);
     assert(catalog.categories.length > 0, `${location}.categories خالی است`);
     catalog.categories.forEach((category, categoryIndex) =>
-      validateCategory(category, `${location}.categories[${categoryIndex}]`),
+      validateCatalogCategory(
+        category,
+        `${location}.categories[${categoryIndex}]`,
+        payload.fetchedAt,
+      ),
     );
   });
   validateAgainstTaxonomy(payload);

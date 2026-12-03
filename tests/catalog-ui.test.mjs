@@ -86,6 +86,34 @@ const catalog = {
 
 const phoneHref = "tel:+982100000000";
 
+for (const unit of ["شاخه", "برگ", "طاقه‌ای"]) {
+  test(`the category range and every price statistic include the sales unit ${unit}`, () => {
+    const data = category("first", "اول", { ...row(1, "same", 0), unit });
+    const { container } = render(React.createElement(PriceCatalog, {
+      catalog: { ...catalog, categories: [data] },
+    }));
+
+    const summary = container.querySelector(".rebar-summary");
+    assert.ok(summary.querySelector("p").textContent.includes(`تومان / ${unit}`));
+    for (const stat of ["max", "min", "average"]) {
+      assert.equal(summary.querySelector(`.is-${stat} small`).textContent, `تومان / ${unit}`);
+    }
+  });
+}
+
+test("the carried-forward category labels its own last retrieval time", () => {
+  const fetchedAt = "2026-07-26T10:00:00.000Z";
+  const data = { ...catalog.categories[0], fetchedAt, carriedForward: true };
+  const { container } = render(React.createElement(PriceCatalog, {
+    catalog: { ...catalog, categories: [data] },
+  }));
+  const summary = container.querySelector(".rebar-summary");
+  assert.match(summary.textContent, /آخرین دریافت موفق/);
+  assert.doesNotMatch(summary.textContent, /امروز/);
+  assert.equal(summary.querySelector("time").dateTime, fetchedAt);
+  assert.equal(container.querySelector(".price-source-card time").dateTime, fetchedAt);
+});
+
 /*
  * A category with more factory groups than the "show more" control keeps on
  * screen. Nine groups, one row each, so the row count is unambiguous.

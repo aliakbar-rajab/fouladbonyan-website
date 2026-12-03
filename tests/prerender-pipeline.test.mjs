@@ -74,6 +74,12 @@ test("collectSitePageDescriptors compiles all 65 static site descriptors with di
     "utf8",
   );
   const snapshot = JSON.parse(snapshotRaw);
+  const carriedFetchedAt = "2026-07-25T10:00:00.000Z";
+  for (const [groupId, categoryId] of [["rebar", "ribbed"], ["beam", "beam"]]) {
+    const category = snapshot.catalogs.find((catalog) => catalog.id === groupId)
+      .categories.find((entry) => entry.id === categoryId);
+    Object.assign(category, { fetchedAt: carriedFetchedAt, carriedForward: true });
+  }
 
   resetCatalogReader();
   const menuCatalog = await buildMenuCatalog(snapshot);
@@ -90,6 +96,15 @@ test("collectSitePageDescriptors compiles all 65 static site descriptors with di
   assert.equal(pages.length, 65, "Must generate exactly 65 static page descriptors");
   assert.ok(rootLastmod, "Must provide rootLastmod");
   assert.equal(siteUrl, "https://fouladbonyan.com");
+
+  const sitemap = buildSitemapXml({ siteUrl, rootLastmod, pages });
+  for (const path of ["/rebar/ribbed/", "/beam/"]) {
+    const page = pages.find(({ pageUrl }) => pageUrl === `${siteUrl}${path}`);
+    assert.equal(page.lastmod, "2026-07-25");
+    assert.ok(page.extraHeadHtml.includes(`"dateModified":"${carriedFetchedAt}"`));
+    assert.ok(sitemap.includes(`<loc>${siteUrl}${path}</loc>\n    <lastmod>2026-07-25</lastmod>`));
+  }
+  assert.equal(pages.find(({ pageUrl }) => pageUrl === `${siteUrl}/rebar/`).lastmod, rootLastmod);
 
   const urls = new Set();
   const titles = new Set();
