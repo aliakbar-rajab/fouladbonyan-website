@@ -7,6 +7,7 @@ import CatalogPrices from "./CatalogPrices";
 import { CategoryOverview } from "./CategoryOverview";
 import { SteelPriceOverview } from "./SteelPriceOverview";
 import { productGroups, type ProductGroupId, subcategoryHref } from "./category-meta";
+import { formatPersianNumber } from "./persian-numbers.mjs";
 import { siteConfig } from "./site-config";
 import { SiteFooter } from "./SiteFooter";
 import { MobileActionsBar, SectionTitle } from "./site-ui";
@@ -193,13 +194,37 @@ export default function App({
               )}
 
               {workspace.viewMode === "catalog" && workspace.visibleGroup && (
-                <div className="product-panel">
-                  <CatalogPrices
-                    key={`${workspace.visibleGroup.id}-${workspace.activeViewRequest.requestId}`}
-                    groupId={workspace.visibleGroup.id}
-                    requestedView={workspace.activeViewRequest}
-                  />
-                </div>
+                <>
+                  {workspace.search.categories.length > 0 && (
+                    <div
+                      className="search-categories"
+                      role="group"
+                      aria-label="دسته‌های مطابق جست‌وجو"
+                    >
+                      {workspace.search.categories.map((category) => (
+                        <button
+                          type="button"
+                          aria-controls="catalog-price-panel"
+                          aria-pressed={
+                            category.groupId === workspace.activeGroup &&
+                            category.categoryId === workspace.activeViewRequest.categoryId
+                          }
+                          key={`${category.groupId}-${category.categoryId}`}
+                          onClick={() => workspace.selectSearchCategory(category)}
+                        >
+                          {`${category.label} (${formatPersianNumber(category.rowIds.size)})`}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="product-panel" id="catalog-price-panel">
+                    <CatalogPrices
+                      key={`${workspace.visibleGroup.id}-${workspace.activeViewRequest.requestId}`}
+                      groupId={workspace.visibleGroup.id}
+                      requestedView={workspace.activeViewRequest}
+                    />
+                  </div>
+                </>
               )}
 
               {workspace.viewMode === "empty" && (

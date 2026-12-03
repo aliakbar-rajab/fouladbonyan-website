@@ -28,6 +28,7 @@ import { resolveCatalogRouteRequest, type SiteRoute } from "./site-route";
 import {
   evaluateCatalogSearch,
   loadCatalogSearchGroups,
+  type CatalogSearchCategory,
   type CatalogSearchGroup,
 } from "./catalog-search";
 
@@ -80,6 +81,7 @@ export type CatalogWorkspaceSearchState = {
   isActive: boolean;
   isSearching: boolean;
   statusMessage: string;
+  categories: readonly CatalogSearchCategory[];
 };
 
 export type CatalogWorkspaceHeroState = CatalogPageHero | null;
@@ -117,13 +119,14 @@ export type CatalogWorkspace = {
   /** Switch to a specific catalog group and optional target view */
   selectGroup: (
     groupId: ProductGroupId,
-    view?: Omit<CatalogViewRequest, "requestId">,
+    view?: Pick<CatalogViewRequest, "categoryId" | "factory" | "size">,
   ) => void;
   /** Handle tab selection with automatic search interception; returns true if intercepted */
   selectTab: (
     groupId: ProductGroupId,
     event?: { preventDefault: () => void },
   ) => boolean;
+  selectSearchCategory: (category: CatalogSearchCategory) => void;
   /** Reset search and return to default catalog view */
   clearSearch: () => void;
 };
@@ -180,7 +183,7 @@ export function useCatalogWorkspace({
   const [searchInput, setSearchInput] = useState("");
   const [committedQuery, setCommittedQuery] = useState("");
   const [searchStatusMessage, setSearchStatusMessage] = useState("");
-  const [matchedGroups, setMatchedGroups] = useState<ProductGroup[] | null>(
+  const [matchedCategories, setMatchedCategories] = useState<CatalogSearchCategory[] | null>(
     null,
   );
   const [isSearching, setIsSearching] = useState(false);
@@ -259,15 +262,9 @@ export function useCatalogWorkspace({
     rendersCatalogDirectly,
   ]);
 
-  const filteredGroups: ProductGroup[] = matchedGroups ?? productGroups;
-
-  const visibleGroup = useMemo(
-    () =>
-      filteredGroups.find((group) => group.id === activeGroup) ??
-      filteredGroups[0] ??
-      null,
-    [filteredGroups, activeGroup],
-  );
+  const visibleGroup = matchedCategories?.length === 0
+    ? null
+    : (getCategoryById(activeGroup) ?? null);
 
   const isSearchActive = Boolean(committedQuery);
 
@@ -321,13 +318,13 @@ export function useCatalogWorkspace({
   const selectGroup = useCallback(
     (
       groupId: ProductGroupId,
-      view?: Omit<CatalogViewRequest, "requestId">,
+      view?: Pick<CatalogViewRequest, "categoryId" | "factory" | "size">,
     ) => {
       // Invalidate in-flight search requests
       searchTokenRef.current += 1;
       setSearchInput("");
       setCommittedQuery("");
-      setMatchedGroups(null);
+      setMatchedCategories(null);
       setSearchStatusMessage("");
       setIsSearching(false);
       setActiveGroup(groupId);
@@ -345,6 +342,18 @@ export function useCatalogWorkspace({
     selectGroup(routeGroupId, { categoryId: routeCategoryId });
     setSearchStatusMessage("همه محصولات نمایش داده می‌شوند.");
   }, [selectGroup, routeGroupId, routeCategoryId]);
+
+  const selectSearchCategory = useCallback(
+    (category: CatalogSearchCategory) => {
+      setActiveGroup(category.groupId);
+      setOverrideViewRequest((current) => ({
+        requestId: (current?.requestId ?? baseRequestId) + 1,
+        categoryId: category.categoryId,
+        matchingRowIds: category.rowIds,
+      }));
+    },
+    [baseRequestId],
+  );
 
   const submitSearch = useCallback(
     async (query?: string): Promise<boolean> => {
@@ -383,24 +392,17 @@ export function useCatalogWorkspace({
 
       const evaluation = evaluateCatalogSearch(trimmed, loadedGroups);
 
-      setMatchedGroups(evaluation.matchedGroups);
+      setMatchedCategories(evaluation.categories);
       setCommittedQuery(trimmed);
       setSearchStatusMessage(evaluation.statusMessage);
       setIsSearching(false);
 
-      if (evaluation.matchedGroups.length > 0) {
-        setActiveGroup(evaluation.selectedGroupId);
-        setOverrideViewRequest((current) => ({
-          requestId: (current?.requestId ?? baseRequestId) + 1,
-          categoryId: evaluation.suggestedViewRequest?.categoryId ?? "",
-          factory: evaluation.suggestedViewRequest?.factory,
-          size: evaluation.suggestedViewRequest?.size,
-        }));
-      }
+      const firstCategory = evaluation.categories[0];
+      if (firstCategory) selectSearchCategory(firstCategory);
 
-      return evaluation.matchedGroups.length > 0;
+      return firstCategory !== undefined;
     },
-    [searchInput, searchLoader, clearSearch, baseRequestId],
+    [searchInput, searchLoader, clearSearch, selectSearchCategory],
   );
 
   const selectTab = useCallback(
@@ -430,12 +432,14 @@ export function useCatalogWorkspace({
       isActive: isSearchActive,
       isSearching,
       statusMessage: searchStatusMessage,
+      categories: matchedCategories ?? [],
     },
     isCategoryRoute,
     setSearchInput,
     submitSearch,
     selectGroup,
     selectTab,
+    selectSearchCategory,
     clearSearch,
   };
 }

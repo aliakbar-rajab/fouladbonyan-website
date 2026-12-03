@@ -124,6 +124,47 @@
   cursor: pointer;
 }
 
+.search-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+}
+
+.search-categories button {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  background: rgb(5 8 10 / 46%);
+  color: #f2f2f4;
+  font: inherit;
+  font-weight: 800;
+  text-align: start;
+  cursor: pointer;
+}
+
+.search-categories button:hover,
+.search-categories button[aria-pressed="true"] {
+  border-color: var(--bronze-300);
+  color: var(--bronze-300);
+}
+
+.search-categories button[aria-pressed="true"] {
+  background: rgb(246 181 0 / 15%);
+}
+
+.search-categories button:focus-visible {
+  outline: 2px solid var(--bronze-300);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .search-categories button[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+}
+
 .product-tabs-viewport {
   position: relative;
 }

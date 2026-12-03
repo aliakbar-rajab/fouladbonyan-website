@@ -18,7 +18,7 @@ import {
   summarisePricedRows,
 } from "../app/catalog-pricing.mjs";
 import {
-  buildCatalogSearchGroups,
+  buildCatalogSearchGroupsAsync,
   filterProductGroups,
 } from "../app/catalog-search.ts";
 import { loadGroupCatalogs } from "./helpers/dist.mjs";
@@ -296,7 +296,7 @@ test("F17: product groups carry no placeholder search rows", async () => {
 test("F17: every searchable row is built from live catalog data", async () => {
   const { productGroups } = await import("../app/category-meta.ts");
 
-  const groups = buildCatalogSearchGroups(
+  const groups = await buildCatalogSearchGroupsAsync(
     productGroups,
     await loadGroupCatalogs(),
   );
@@ -313,7 +313,7 @@ test("F17: every searchable row is built from live catalog data", async () => {
 
 test("live catalog search indexes real rows and navigation metadata", async () => {
   const { productGroups } = await import("../app/category-meta.ts");
-  const groups = buildCatalogSearchGroups(
+  const groups = await buildCatalogSearchGroupsAsync(
     productGroups,
     await loadGroupCatalogs(),
   );

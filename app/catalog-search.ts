@@ -5,13 +5,10 @@ import {
 } from "./category-meta";
 import {
   createRetryableLoader,
-  initialCategoryIdOf,
   loadAllGroupCatalogs,
   type GroupCatalog,
 } from "./catalog-reader";
-import type { CatalogViewRequest } from "./catalog-types";
 import { formatPersianNumber, toAsciiDigits } from "./persian-numbers.mjs";
-import { isProductGroupId } from "./site-route";
 
 // ---------------------------------------------------------------------------
 // 1. SEARCH TEXT NORMALIZATION & FILTERING
@@ -78,10 +75,12 @@ export function filterProductGroups<TGroup extends SearchableProductGroup>(
 // ---------------------------------------------------------------------------
 
 export type CatalogSearchRow = {
+  id: number;
   product: string;
   origin: string;
   unit: string;
   categoryId: string;
+  categoryLabel: string;
   factory: string;
   size: string;
   searchText: string;
@@ -130,10 +129,12 @@ function buildCatalogSearchRow(
     .join(" ");
 
   return {
+    id: row.id,
     product,
     origin,
     unit,
     categoryId: category.id,
+    categoryLabel: category.label,
     factory: factory.name,
     size: row.size,
     searchText,
@@ -152,29 +153,6 @@ async function yieldToMain(): Promise<void> {
     return;
   }
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
-
-/**
- * Project and index searchable rows from live group catalogs.
- */
-export function buildCatalogSearchGroups(
-  baseGroups: readonly ProductGroup[],
-  catalogs: GroupCatalog[],
-): CatalogSearchGroup[] {
-  const categoriesByGroup = new Map(
-    catalogs.map((catalog) => [catalog.id, catalog.categories]),
-  );
-
-  return baseGroups.map((group) => ({
-    ...group,
-    rows: (categoriesByGroup.get(group.id) ?? []).flatMap((category) =>
-      category.factories.flatMap((factory) =>
-        factory.rows.map((row) =>
-          buildCatalogSearchRow(group.label, category, factory, row),
-        ),
-      ),
-    ),
-  }));
 }
 
 /**
@@ -221,10 +199,15 @@ export const loadCatalogSearchGroups = createRetryableLoader<CatalogSearchGroup[
 // 3. PURE DOMAIN EVALUATION
 // ---------------------------------------------------------------------------
 
+export type CatalogSearchCategory = {
+  groupId: ProductGroupId;
+  categoryId: string;
+  label: string;
+  rowIds: ReadonlySet<number>;
+};
+
 export type SearchExecutionResult = {
-  matchedGroups: ProductGroup[];
-  selectedGroupId: ProductGroupId;
-  suggestedViewRequest?: Omit<CatalogViewRequest, "requestId">;
+  categories: CatalogSearchCategory[];
   statusMessage: string;
 };
 
@@ -241,34 +224,25 @@ export function evaluateCatalogSearch(
 ): SearchExecutionResult {
   const trimmed = query.trim();
   const results = filterProductGroups(groups, trimmed);
-
-  if (!results.length) {
-    return {
-      matchedGroups: [],
-      selectedGroupId: productGroups[0].id,
-      statusMessage: `نتیجه‌ای برای «${trimmed}» پیدا نشد.`,
-    };
+  const categories: CatalogSearchCategory[] = [];
+  let totalCount = 0;
+  for (const group of results) {
+    const categoryRows = Map.groupBy(group.rows, (row) => row.categoryId);
+    for (const [categoryId, rows] of categoryRows) {
+      categories.push({
+        groupId: group.id,
+        categoryId,
+        label: rows[0].categoryLabel,
+        rowIds: new Set(rows.map((row) => row.id)),
+      });
+      totalCount += rows.length;
+    }
   }
 
-  const totalCount = results.reduce((sum, group) => sum + group.rows.length, 0);
-  const firstGroup = results[0];
-  const selectedGroupId = isProductGroupId(firstGroup.id)
-    ? firstGroup.id
-    : productGroups[0].id;
-  const firstRow = firstGroup.rows[0];
-
   return {
-    matchedGroups: results,
-    selectedGroupId,
-    suggestedViewRequest: firstRow
-      ? {
-          categoryId: firstRow.categoryId,
-          factory: firstRow.factory,
-          size: firstRow.size,
-        }
-      : {
-          categoryId: initialCategoryIdOf(selectedGroupId),
-        },
-    statusMessage: `${formatPersianNumber(totalCount)} نتیجه برای «${trimmed}» پیدا شد.`,
+    categories,
+    statusMessage: totalCount
+      ? `${formatPersianNumber(totalCount)} نتیجه برای «${trimmed}» پیدا شد.`
+      : `نتیجه‌ای برای «${trimmed}» پیدا نشد.`,
   };
 }

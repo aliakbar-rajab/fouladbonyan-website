@@ -17,6 +17,8 @@ const { RebarWeightCalculator } = await import(
 );
 const App = (await import("../app/App.tsx")).default;
 const { Breadcrumb } = await import("../app/Breadcrumb.tsx");
+const { loadGroupCatalog } = await import("../app/catalog-reader.ts");
+const { formatPersianNumber } = await import("../app/persian-numbers.mjs");
 
 afterEach(cleanup);
 
@@ -324,6 +326,38 @@ test("F2: a search that is still loading does not report 'no products found'", a
     assert.match(document.body.textContent, /نتیجه برای «نیشابور» پیدا شد/);
   });
   assert.doesNotMatch(document.body.textContent, /محصولی پیدا نشد/);
+});
+
+test("catalog search makes every matching rebar category and row reachable", async () => {
+  const { categories } = await loadGroupCatalog("rebar");
+  const user = userEvent.setup({ document });
+  const { container } = render(React.createElement(App));
+  const input = screen.getByRole("searchbox", { name: "جست‌وجوی محصول" });
+  await user.type(input, "میلگرد{Enter}");
+
+  const results = await screen.findByRole("group", { name: "دسته‌های مطابق جست‌وجو" });
+  assert.equal(within(results).getAllByRole("button").length, categories.length);
+  const total = categories.flatMap((category) => category.factories.flatMap((factory) => factory.rows)).length;
+  assert.match(container.querySelector(".search-status").textContent, new RegExp(formatPersianNumber(total)));
+
+  for (const [index, category] of categories.entries()) {
+    const rows = category.factories.flatMap((factory) => factory.rows);
+    const button = within(results).getByRole("button", {
+      name: `${category.label} (${formatPersianNumber(rows.length)})`,
+    });
+    if (index > 0) {
+      button.focus();
+      await user.keyboard("{Enter}");
+      assert.equal(document.activeElement, button);
+    }
+
+    assert.equal(button.getAttribute("aria-pressed"), "true");
+    const shownRows = [...container.querySelectorAll(".factory-price-list .rebar-row-group button")];
+    assert.deepEqual(
+      shownRows.map((row) => row.getAttribute("aria-label")).sort(),
+      rows.map((row) => `جزئیات ${row.title}`).sort(),
+    );
+  }
 });
 
 test("calculator rejects fractional branch quantities on blur/submit and supports Persian & Arabic numerals", async () => {

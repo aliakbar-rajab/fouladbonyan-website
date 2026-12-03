@@ -93,6 +93,7 @@ export type CatalogSnapshot = {
 export type CatalogViewRequest = {
   requestId: number;
   categoryId?: string;
+  matchingRowIds?: ReadonlySet<number>;
   factory?: string;
   size?: string;
 };

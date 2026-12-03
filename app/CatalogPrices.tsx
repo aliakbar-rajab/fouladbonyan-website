@@ -73,6 +73,27 @@ export function PriceCatalog({
   const category =
     catalog.categories.find((item) => item.id === categoryId) ??
     initialCategory;
+  const matchingRowIds = requestedView?.matchingRowIds;
+  const tableCategory = useMemo(() => {
+    if (!matchingRowIds) return category;
+    const factories = category.factories
+      .map((factory) => ({
+        ...factory,
+        rows: factory.rows.filter((row) => matchingRowIds.has(row.id)),
+      }))
+      .filter((factory) => factory.rows.length > 0);
+    const sizes = new Set(
+      factories.flatMap((factory) => factory.rows.map((row) => row.size)),
+    );
+    return {
+      ...category,
+      factories,
+      filters: {
+        sizes: category.filters.sizes.filter((size) => sizes.has(size)),
+        factories: factories.map((factory) => factory.name),
+      },
+    };
+  }, [category, matchingRowIds]);
 
   /*
    * A requested filter is adopted only when this category actually offers it.
@@ -90,10 +111,10 @@ export function PriceCatalog({
     requested && offered.includes(requested) ? requested : "";
 
   const [factoryFilter, setFactoryFilter] = useState(() =>
-    offeredFilter(category.filters.factories, requestedView?.factory),
+    offeredFilter(tableCategory.filters.factories, requestedView?.factory),
   );
   const [sizeFilter, setSizeFilter] = useState(() =>
-    offeredFilter(category.filters.sizes, requestedView?.size),
+    offeredFilter(tableCategory.filters.sizes, requestedView?.size),
   );
   const [taxIncluded, setTaxIncluded] = useState(false);
   const [expandedRows, setExpandedRows] = useState<Set<number>>(
@@ -120,7 +141,7 @@ export function PriceCatalog({
 
   const filteredFactories = useMemo(
     () =>
-      category.factories
+      tableCategory.factories
         .filter((factory) => !factoryFilter || factory.name === factoryFilter)
         .map((factory) => ({
           ...factory,
@@ -128,11 +149,11 @@ export function PriceCatalog({
             factory.rows.filter(
               (row) => !sizeFilter || row.size === sizeFilter,
             ),
-            { groupId: catalog.id, categoryId: category.id },
+            { groupId: catalog.id, categoryId: tableCategory.id },
           ),
         }))
         .filter((factory) => factory.rows.length > 0),
-    [catalog.id, category, factoryFilter, sizeFilter],
+    [catalog.id, tableCategory, factoryFilter, sizeFilter],
   );
 
   const activeFilterCount =
@@ -154,21 +175,23 @@ export function PriceCatalog({
 
   return (
     <div className="rebar-prices">
-      <nav
-        ref={kindTabsRef}
-        className={`rebar-kind-tabs ${tabClassNames[catalog.id] ?? ""}`.trim()}
-        aria-label={`نوع ${catalog.label}`}
-      >
-        {catalog.categories.map((item) => (
-          <a
-            href={subcategoryHref(catalog.id, item.id)}
-            aria-current={item.id === category.id ? "page" : undefined}
-            key={item.id}
-          >
-            {`قیمت ${item.label}`}
-          </a>
-        ))}
-      </nav>
+      {!matchingRowIds && (
+        <nav
+          ref={kindTabsRef}
+          className={`rebar-kind-tabs ${tabClassNames[catalog.id] ?? ""}`.trim()}
+          aria-label={`نوع ${catalog.label}`}
+        >
+          {catalog.categories.map((item) => (
+            <a
+              href={subcategoryHref(catalog.id, item.id)}
+              aria-current={item.id === category.id ? "page" : undefined}
+              key={item.id}
+            >
+              {`قیمت ${item.label}`}
+            </a>
+          ))}
+        </nav>
+      )}
 
       <div>
         <div className="rebar-layout">
@@ -182,7 +205,7 @@ export function PriceCatalog({
 
             <FactoryPriceCardList
               catalogId={catalog.id}
-              category={category}
+              category={tableCategory}
               filteredFactories={filteredFactories}
               factoryFilter={factoryFilter}
               factoryListId={factoryListId}
@@ -198,7 +221,7 @@ export function PriceCatalog({
 
           <CatalogFilterSidebar
             catalog={catalog}
-            category={category}
+            category={tableCategory}
             factoryFilter={factoryFilter}
             sizeFilter={sizeFilter}
             activeFilterCount={activeFilterCount}

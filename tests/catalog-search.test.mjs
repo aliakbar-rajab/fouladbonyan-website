@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  buildCatalogSearchGroups,
   buildCatalogSearchGroupsAsync,
   evaluateCatalogSearch,
   filterProductGroups,
@@ -10,7 +9,7 @@ import {
 import { mockCatalogs } from "./helpers/catalog-search-fixture.mjs";
 const { productGroups } = await import("../app/category-meta.ts");
 
-// Shaped like the rows buildCatalogSearchGroups actually produces: ASCII digits
+// Shaped like the rows the catalog search index produces: ASCII digits
 // in the title, plus the categoryId/factory/size/searchText navigation metadata.
 const normalizationGroups = [
   {
@@ -80,14 +79,15 @@ test("empty search retains all groups", () => {
 // 2. PURE INDEXING & EVALUATION TESTS
 // ---------------------------------------------------------------------------
 
-test("buildCatalogSearchGroups indexes all rows, category IDs, and search text accurately", () => {
-  const searchGroups = buildCatalogSearchGroups(productGroups, mockCatalogs);
+test("the search builder indexes all rows, category IDs, and search text accurately", async () => {
+  const searchGroups = await buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
 
   const rebarGroup = searchGroups.find((g) => g.id === "rebar");
   assert.ok(rebarGroup);
   assert.equal(rebarGroup.rows.length, 3);
 
   const firstRow = rebarGroup.rows[0];
+  assert.equal(firstRow.id, 1);
   assert.equal(firstRow.product, "میلگرد آجدار ۱۴ نیشابور");
   assert.equal(firstRow.size, "14");
   assert.equal(firstRow.factory, "نیشابور");
@@ -97,42 +97,49 @@ test("buildCatalogSearchGroups indexes all rows, category IDs, and search text a
   assert.match(firstRow.searchText, /2mm/);
 });
 
-test("evaluateCatalogSearch matches Persian text and derives the first result's view parameters", () => {
-  const searchGroups = buildCatalogSearchGroups(productGroups, mockCatalogs);
+test("evaluateCatalogSearch includes exactly the row identities that match Persian text", async () => {
+  const searchGroups = await buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
   const result = evaluateCatalogSearch("نیشابور", searchGroups);
 
-  assert.equal(result.matchedGroups.length, 1);
-  assert.equal(result.matchedGroups[0].id, "rebar");
-  assert.equal(result.selectedGroupId, "rebar");
-  assert.deepEqual(result.suggestedViewRequest, {
+  assert.deepEqual(result.categories, [{
+    groupId: "rebar",
     categoryId: "ribbed",
-    factory: "نیشابور",
-    size: "14",
-  });
+    label: "میلگرد آجدار",
+    rowIds: new Set([1]),
+  }]);
   assert.match(result.statusMessage, /۱ نتیجه برای «نیشابور» پیدا شد/);
 });
 
-test("evaluateCatalogSearch normalizes Arabic Yeh/Kaf and Persian/Arabic digits", () => {
-  const searchGroups = buildCatalogSearchGroups(productGroups, mockCatalogs);
+test("evaluateCatalogSearch preserves category order across product groups and counts every match", async () => {
+  const searchGroups = await buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
+  const result = evaluateCatalogSearch("کیلوگرم", searchGroups);
+  assert.deepEqual(
+    result.categories.map(({ groupId, categoryId, rowIds }) => [groupId, categoryId, [...rowIds]]),
+    [["rebar", "ribbed", [1, 2]], ["rebar", "simple", [3]], ["beam", "beam", [4]]],
+  );
+  assert.match(result.statusMessage, /۴ نتیجه برای «کیلوگرم» پیدا شد/);
+});
+
+test("evaluateCatalogSearch normalizes Arabic Yeh/Kaf and Persian/Arabic digits", async () => {
+  const searchGroups = await buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
   // Using Arabic Kaf (ك) and Arabic Yeh (ي) and ASCII digits:
   const result = evaluateCatalogSearch("كاشان 10", searchGroups);
 
-  assert.equal(result.matchedGroups.length, 1);
-  assert.equal(result.matchedGroups[0].id, "rebar");
-  assert.equal(result.matchedGroups[0].rows[0].factory, "کویر کاشان");
-  assert.equal(result.suggestedViewRequest.categoryId, "simple");
+  assert.equal(result.categories.length, 1);
+  assert.equal(result.categories[0].categoryId, "simple");
+  assert.deepEqual(result.categories[0].rowIds, new Set([3]));
 });
 
-test("evaluateCatalogSearch handles queries with no matching products cleanly", () => {
-  const searchGroups = buildCatalogSearchGroups(productGroups, mockCatalogs);
+test("evaluateCatalogSearch handles queries with no matching products cleanly", async () => {
+  const searchGroups = await buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
   const result = evaluateCatalogSearch("محصول_ناموجود_xyz", searchGroups);
 
-  assert.equal(result.matchedGroups.length, 0);
+  assert.equal(result.categories.length, 0);
   assert.match(result.statusMessage, /نتیجه‌ای برای «محصول_ناموجود_xyz» پیدا نشد/);
 });
 
-test("buildCatalogSearchGroups pre-computes normalizedSearchText and filterProductGroups reuses it", () => {
-  const searchGroups = buildCatalogSearchGroups(productGroups, mockCatalogs);
+test("the search builder pre-computes normalizedSearchText and filterProductGroups reuses it", async () => {
+  const searchGroups = await buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
   const rebarGroup = searchGroups.find((g) => g.id === "rebar");
   assert.ok(rebarGroup);
   for (const row of rebarGroup.rows) {
@@ -161,9 +168,7 @@ test("buildCatalogSearchGroups pre-computes normalizedSearchText and filterProdu
   assert.equal(matched[0].rows.length, 1);
 });
 
-test("buildCatalogSearchGroupsAsync matches sync output and yields via scheduler.yield when budget is exceeded", async (t) => {
-  const syncGroups = buildCatalogSearchGroups(productGroups, mockCatalogs);
-
+test("the search builder yields via scheduler.yield when budget is exceeded without dropping rows", async (t) => {
   let fakeNow = 0;
   t.mock.method(performance, "now", () => {
     fakeNow += 30;
@@ -195,6 +200,6 @@ test("buildCatalogSearchGroupsAsync matches sync output and yields via scheduler
     productGroups,
     mockCatalogs,
   );
-  assert.deepEqual(asyncGroups, syncGroups);
+  assert.deepEqual(asyncGroups.flatMap((group) => group.rows.map((row) => row.id)), [1, 2, 3, 4]);
   assert.ok(yieldCount > 0, "expected buildCatalogSearchGroupsAsync to yield past 50ms budget");
 });

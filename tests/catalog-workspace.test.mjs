@@ -8,7 +8,7 @@ const { act, cleanup, renderHook } = await import("@testing-library/react");
 const { priceSectionHeading, useCatalogWorkspace } = await import(
   "../app/use-catalog-workspace.ts"
 );
-const { buildCatalogSearchGroups } = await import("../app/catalog-search.ts");
+const { buildCatalogSearchGroupsAsync } = await import("../app/catalog-search.ts");
 const { productGroups } = await import("../app/category-meta.ts");
 const { mockCatalogs } = await import("./helpers/catalog-search-fixture.mjs");
 
@@ -86,7 +86,7 @@ test("useCatalogWorkspace derives catalog view mode and preserves query params f
 
 test("useCatalogWorkspace search submission coordinates async loading, race tokens, and view derivation", async () => {
   const searchLoader = async () =>
-    buildCatalogSearchGroups(productGroups, mockCatalogs);
+    buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
 
   const { result } = renderHook(() =>
     useCatalogWorkspace({ searchLoader }),
@@ -105,15 +105,33 @@ test("useCatalogWorkspace search submission coordinates async loading, race toke
   assert.equal(result.current.activeGroup, "beam");
   assert.equal(result.current.selectedTabId, "beam");
   assert.equal(result.current.activeViewRequest.categoryId, "beam");
-  assert.equal(result.current.activeViewRequest.factory, "فایکو");
-  assert.equal(result.current.activeViewRequest.size, "18");
+  assert.deepEqual(result.current.activeViewRequest.matchingRowIds, new Set([4]));
   assert.equal(result.current.activeViewRequest.requestId, 1);
   assert.match(result.current.search.statusMessage, /۱ نتیجه برای/);
 });
 
+test("selecting a matching category in another group keeps the search and opens its exact rows", async () => {
+  const searchLoader = () => buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
+  const { result } = renderHook(() => useCatalogWorkspace({ searchLoader }));
+
+  await act(async () => {
+    await result.current.submitSearch("کیلوگرم");
+  });
+  assert.equal(result.current.visibleGroup.id, "rebar");
+  assert.deepEqual(result.current.activeViewRequest.matchingRowIds, new Set([1, 2]));
+
+  act(() => result.current.selectSearchCategory(result.current.search.categories[2]));
+
+  assert.equal(result.current.visibleGroup.id, "beam");
+  assert.equal(result.current.activeViewRequest.categoryId, "beam");
+  assert.deepEqual(result.current.activeViewRequest.matchingRowIds, new Set([4]));
+  assert.equal(result.current.search.query, "کیلوگرم");
+  assert.equal(result.current.search.categories.length, 3);
+});
+
 test("useCatalogWorkspace transitions to empty view mode on query with zero matches", async () => {
   const searchLoader = async () =>
-    buildCatalogSearchGroups(productGroups, mockCatalogs);
+    buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
 
   const { result } = renderHook(() =>
     useCatalogWorkspace({ searchLoader }),
@@ -156,7 +174,7 @@ test("useCatalogWorkspace handles search network failures gracefully without cra
 
 test("useCatalogWorkspace clearSearch resets query, status, and returns to default home overview", async () => {
   const searchLoader = async () =>
-    buildCatalogSearchGroups(productGroups, mockCatalogs);
+    buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
 
   const { result } = renderHook(() =>
     useCatalogWorkspace({ searchLoader }),
@@ -190,7 +208,7 @@ test("clearing a search on a category route returns to that route's own catalog"
    * breadcrumb all still said تیرآهن.
    */
   const searchLoader = async () =>
-    buildCatalogSearchGroups(productGroups, mockCatalogs);
+    buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
 
   const { result } = renderHook(() =>
     useCatalogWorkspace({ initialCategory: "beam", searchLoader }),
@@ -218,7 +236,7 @@ test("clearing a search on a category route returns to that route's own catalog"
 
 test("clearing a search on a subcategory route returns to that subcategory, not the group default", async () => {
   const searchLoader = async () =>
-    buildCatalogSearchGroups(productGroups, mockCatalogs);
+    buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
 
   const { result } = renderHook(() =>
     useCatalogWorkspace({
@@ -248,7 +266,7 @@ test("clearing a search on a subcategory route returns to that subcategory, not 
 
 test("submitting an empty query resets to the route's own catalog too", async () => {
   const searchLoader = async () =>
-    buildCatalogSearchGroups(productGroups, mockCatalogs);
+    buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
 
   const { result } = renderHook(() =>
     useCatalogWorkspace({ initialCategory: "beam", searchLoader }),
@@ -269,7 +287,7 @@ test("submitting an empty query resets to the route's own catalog too", async ()
 
 test("useCatalogWorkspace selectTab intercepts click under active search and allows native navigation when inactive", async () => {
   const searchLoader = async () =>
-    buildCatalogSearchGroups(productGroups, mockCatalogs);
+    buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
 
   const { result } = renderHook(() =>
     useCatalogWorkspace({ searchLoader }),
@@ -369,7 +387,7 @@ test("useCatalogWorkspace discards stale out-of-order async responses (race cond
 
   // Resolve search 2 first
   await act(async () => {
-    resolveSecondSearch(buildCatalogSearchGroups(productGroups, mockCatalogs));
+    resolveSecondSearch(await buildCatalogSearchGroupsAsync(productGroups, mockCatalogs));
     await searchPromise2;
   });
 
@@ -378,7 +396,7 @@ test("useCatalogWorkspace discards stale out-of-order async responses (race cond
 
   // Later, resolve search 1 (which was started earlier)
   await act(async () => {
-    resolveFirstSearch(buildCatalogSearchGroups(productGroups, mockCatalogs));
+    resolveFirstSearch(await buildCatalogSearchGroupsAsync(productGroups, mockCatalogs));
     await searchPromise1;
   });
 
