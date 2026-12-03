@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readdir } from "node:fs/promises";
 import { chromium } from "@playwright/test";
-import { preview } from "vite";
+import { startBrowserPreview } from "./helpers/browser-preview.mjs";
 import { readDist } from "./helpers/dist.mjs";
 
 /*
@@ -283,8 +283,7 @@ test(
     const observedPrefetches = [];
     let rulesFetchCount = 0;
 
-    const server = await preview({
-      preview: { host: "127.0.0.1", port: 0 },
+    const server = await startBrowserPreview({
       plugins: [
         {
           name: "apply-dist-headers",
@@ -348,7 +347,7 @@ test(
 
     const browser = await chromium.launch({ channel: "chrome" });
     try {
-      const base = `http://127.0.0.1:${server.httpServer.address().port}`;
+      const { base } = server;
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
       const violations = [];
       const pageErrors = [];
@@ -545,7 +544,7 @@ test(
       await page.close();
     } finally {
       await browser.close();
-      await new Promise((resolve) => server.httpServer.close(resolve));
+      await server.close();
     }
   },
 );

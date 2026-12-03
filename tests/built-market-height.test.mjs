@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "@playwright/test";
-import { preview } from "vite";
+import { startBrowserPreview } from "./helpers/browser-preview.mjs";
 import { createMarketPricesHandler } from "../functions/api/market-prices.js";
 
 async function measureMarket(page) {
@@ -51,11 +51,11 @@ async function marketFixture() {
 
 test("built market ready content matches its reserved footprint", { timeout: 120_000 }, async t => {
   const fixture = await marketFixture();
-  const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
+  const server = await startBrowserPreview();
   let browser;
   try {
     browser = await chromium.launch({ channel: "chrome" });
-    const base = `http://127.0.0.1:${server.httpServer.address().port}`;
+    const { base } = server;
     for (const width of [320, 390, 768, 1440]) {
       await t.test(`${width}px: surplus rejected, ready, and fallback cards`, async () => {
         const page = await browser.newPage({ viewport: { width, height: 844 }, deviceScaleFactor: 2 });
@@ -103,16 +103,16 @@ test("built market ready content matches its reserved footprint", { timeout: 120
     }
   } finally {
     await browser?.close();
-    await new Promise(resolve => server.httpServer.close(resolve));
+    await server.close();
   }
 });
 
 test("homepage places market rates under the hero, keeps recovery from shifting prices, and usable mobile controls", { timeout: 120_000 }, async t => {
   const fixture = await marketFixture();
-  const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
+  const server = await startBrowserPreview();
   const browser = await chromium.launch({ channel: "chrome" });
   try {
-    const base = `http://127.0.0.1:${server.httpServer.address().port}`;
+    const { base } = server;
     for (const width of [320, 390, 820, 1440]) {
       await t.test(`${width}px: recovery preserves the price workspace`, async () => {
         const page = await browser.newPage({ viewport: { width, height: 900 } });
@@ -179,6 +179,6 @@ test("homepage places market rates under the hero, keeps recovery from shifting 
     }
   } finally {
     await browser.close();
-    await new Promise(resolve => server.httpServer.close(resolve));
+    await server.close();
   }
 });

@@ -2,17 +2,16 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
 import { chromium } from "@playwright/test";
-import { preview } from "vite";
+import { startBrowserPreview } from "./helpers/browser-preview.mjs";
 import { siteConfig } from "../app/site-config.ts";
 
 test("Chrome prints long quote notes and the footer across A4 sheets", { timeout: 60_000 }, async () => {
-  const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
+  const server = await startBrowserPreview();
   try {
     const browser = await chromium.launch({ channel: "chrome" });
     try {
       const page = await browser.newPage();
-      const base = `http://127.0.0.1:${server.httpServer.address().port}`;
-      await page.goto(`${base}/quote-process/`);
+      await page.goto(`${server.base}/quote-process/`);
       await page.fill('[name="fullName"]', "کاربر آزمایشی");
       await page.fill('[name="phone"]', "09121234567");
       await page.fill('[name="destination"]', "تهران");
@@ -43,6 +42,6 @@ test("Chrome prints long quote notes and the footer across A4 sheets", { timeout
       await browser.close();
     }
   } finally {
-    await new Promise((resolve) => server.httpServer.close(resolve));
+    await server.close();
   }
 });

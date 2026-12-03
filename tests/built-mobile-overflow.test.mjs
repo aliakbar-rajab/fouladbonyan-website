@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "@playwright/test";
-import { preview } from "vite";
+import { startBrowserPreview } from "./helpers/browser-preview.mjs";
 
 /*
  * Two layout regressions that only a real engine can catch, because both come
@@ -67,19 +67,11 @@ function findClippedElements(page) {
   });
 }
 
-async function startPreview() {
-  const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
-  return {
-    base: `http://127.0.0.1:${server.httpServer.address().port}`,
-    close: () => new Promise((resolve) => server.httpServer.close(resolve)),
-  };
-}
-
 test(
   "a generated pre-invoice stays inside the phone viewport instead of clipping the form around it",
   { timeout: 120_000 },
   async () => {
-    const server = await startPreview();
+    const server = await startBrowserPreview();
     const browser = await chromium.launch({ channel: "chrome" });
     try {
       const page = await browser.newPage({ viewport: PHONE });
@@ -152,7 +144,7 @@ test(
   "no page clips content off the edge of a phone viewport",
   { timeout: 180_000 },
   async (t) => {
-    const server = await startPreview();
+    const server = await startBrowserPreview();
     const browser = await chromium.launch({ channel: "chrome" });
     try {
       const page = await browser.newPage({ viewport: PHONE });
@@ -203,7 +195,7 @@ test(
   "every management phone number in the footer is shown in full",
   { timeout: 120_000 },
   async () => {
-    const server = await startPreview();
+    const server = await startBrowserPreview();
     const browser = await chromium.launch({ channel: "chrome" });
     try {
       const page = await browser.newPage({ viewport: PHONE });
@@ -247,7 +239,7 @@ test(
   "F-18 & F-23: guide tables pin sticky row headers, show scroll shadows, and content-visibility sections stay keyboard reachable",
   { timeout: 120_000 },
   async () => {
-    const server = await startPreview();
+    const server = await startBrowserPreview();
     const browser = await chromium.launch({ channel: "chrome" });
     try {
       const page = await browser.newPage({ viewport: PHONE });

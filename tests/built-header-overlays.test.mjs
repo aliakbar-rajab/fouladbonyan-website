@@ -1,21 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium, expect } from "@playwright/test";
-import { preview } from "vite";
-
-async function startPreview() {
-  const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
-  return {
-    base: `http://127.0.0.1:${server.httpServer.address().port}`,
-    close: () => new Promise((resolve) => server.httpServer.close(resolve)),
-  };
-}
+import { startBrowserPreview } from "./helpers/browser-preview.mjs";
 
 test(
   "F-07: desktop and tablet MegaMenu uses native Popover API with light-dismiss, Escape, and viewport-safe positioning",
   { timeout: 120_000 },
   async () => {
-    const server = await startPreview();
+    const server = await startBrowserPreview();
     const browser = await chromium.launch({ channel: "chrome" });
     try {
       for (const viewport of [
@@ -134,7 +126,7 @@ test(
   "F-02: mobile navigation drawer uses top-layer modal <dialog> with Escape, backdrop dismiss, inline MegaMenu, no body overflow lock, and resize auto-close",
   { timeout: 120_000 },
   async () => {
-    const server = await startPreview();
+    const server = await startBrowserPreview();
     const browser = await chromium.launch({ channel: "chrome" });
     try {
       const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
