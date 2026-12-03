@@ -194,10 +194,8 @@ noscript {
 }
 
 /*
- * Horizontal scrollability shadows for overflow-x table wrappers. Uses
- * scroll-state container queries where supported, scroll-driven animations on
- * inline scroll timelines as the Baseline Newly Available fallback, and local
- * background-attachment covers as a zero-JS last resort.
+ * Horizontal scrollability shadows follow the inline scroll timeline.
+ * Local background covers provide a fallback without scroll timelines.
  */
 .scroll-hint-x {
   --scroll-shadow-size: 1.25rem;
@@ -228,7 +226,6 @@ noscript {
   z-index: 4;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.2s ease;
 }
 
 .scroll-hint-x::before {
@@ -251,48 +248,31 @@ noscript {
   );
 }
 
-@supports (container-type: scroll-state) {
-  .scroll-hint-x {
-    container-type: scroll-state;
-  }
-
-  @container scroll-state(scrollable: inline-start) {
-    .scroll-hint-x::before {
-      opacity: 1;
-    }
-  }
-
-  @container scroll-state(scrollable: inline-end) {
-    .scroll-hint-x::after {
-      opacity: 1;
-    }
-  }
-}
-
 @keyframes scroll-hint-shadow {
   to {
     opacity: 1;
   }
 }
 
-@supports (animation-timeline: scroll()) and (not (container-type: scroll-state)) {
+@supports (animation-timeline: scroll()) {
   .scroll-hint-x::before,
   .scroll-hint-x::after {
     animation: scroll-hint-shadow linear both;
     animation-timeline: scroll(nearest inline);
   }
 
+  /* Fractional RTL widths can leave a subpixel remainder at a clamped edge. */
   .scroll-hint-x::before {
-    animation-range: 0 2rem;
+    animation-range: 1px 2rem;
   }
 
   .scroll-hint-x::after {
     animation-direction: reverse;
-    animation-range: calc(100% - 2rem) 100%;
+    animation-range: calc(100% - 2rem) calc(100% - 1px);
   }
 }
 
-@supports not ((container-type: scroll-state) or (animation-timeline: scroll())) {
+@supports not (animation-timeline: scroll()) {
   .scroll-hint-x {
     background:
       linear-gradient(to right, var(--scroll-surface) 30%, transparent) left center / 2.25rem 100% no-repeat local,

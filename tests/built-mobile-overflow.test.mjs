@@ -317,6 +317,27 @@ test(
         "inline-start scrollability shadow must appear once scrolled away from start",
       );
 
+      // Fractional RTL geometry can report scrollable space beyond a clamped edge.
+      const scroller = page.locator(".guide-table-wrap").first();
+      await scroller.evaluate((wrap) => {
+        wrap.style.width = "305.25px";
+        wrap.querySelector("table").style.width = "1000.5px";
+        wrap.scrollLeft = 0;
+      });
+      await page.waitForFunction(() => {
+        const wrap = document.querySelector(".guide-table-wrap");
+        return wrap.scrollLeft === 0 &&
+          getComputedStyle(wrap, "::before").opacity === "0" &&
+          getComputedStyle(wrap, "::after").opacity === "1";
+      }, undefined, { timeout: 5000 });
+
+      await scroller.evaluate((wrap) => { wrap.scrollLeft = -wrap.scrollWidth; });
+      await page.waitForFunction(() => {
+        const wrap = document.querySelector(".guide-table-wrap");
+        return getComputedStyle(wrap, "::before").opacity === "1" &&
+          getComputedStyle(wrap, "::after").opacity === "0";
+      }, undefined, { timeout: 5000 });
+
       // 2. F-18: Sequential keyboard Tab reaches links inside content-visibility: auto sections
       await page.goto(`${server.base}/`, { waitUntil: "load" });
       await page.locator("#overview-table").waitFor();

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 import { preview } from "vite";
 
 async function startPreview() {
@@ -191,7 +191,8 @@ test(
       await page.waitForFunction(
         () => !document.getElementById("mobile-navigation-drawer")?.open,
       );
-      assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+      // The native close event updates React after the open attribute is removed.
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
       const returnedToToggle = await page.evaluate(
         () => document.activeElement === document.querySelector(".nav-toggle"),
       );
@@ -206,7 +207,7 @@ test(
       await page.waitForFunction(
         () => !document.getElementById("mobile-navigation-drawer")?.open,
       );
-      assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
       // Re-open on mobile, then resize above 900px: drawer auto-closes & body scrolls normally
       await toggle.click();
