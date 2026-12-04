@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 test("quote handoff drains sessionStorage once per load and stays stable across StrictMode re-reads", () => {
-  const handoff = { product: "میلگرد", categoryId: "stainless", dimensions: "میلگرد ۱۸" };
+  const handoff = { product: "میلگرد", categoryId: "stainless", catalogRowId: 12, unit: "کیلوگرم", dimensions: "میلگرد ۱۸" };
   writeQuoteHandoff(handoff);
 
   assert.deepEqual(takeQuoteHandoff(), handoff);

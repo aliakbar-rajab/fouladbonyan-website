@@ -126,12 +126,21 @@ export function createMarketPricesHandler({
 
   const inFlight = new Map();
 
+  async function readCache(key) {
+    try {
+      const hit = await cache.match(key);
+      return hit && { body: await hit.text(), headers: hit.headers };
+    } catch {
+      return undefined;
+    }
+  }
+
   async function loadMarketPrices(origin) {
     // The v2 keys exclude older payloads with synthesized change and time data.
     const freshKey = new Request(`${origin}/api/market-prices?cache=fresh-v2`);
     const fallbackKey = new Request(`${origin}/api/market-prices?cache=fallback-v2`);
 
-    const freshHit = await cache.match(freshKey);
+    const freshHit = await readCache(freshKey);
     if (freshHit) {
       const { headers: cachedHeaders } = freshHit;
       const headers = { "content-type": JSON_CONTENT_TYPE };
@@ -139,17 +148,16 @@ export function createMarketPricesHandler({
         const value = cachedHeaders.get(name);
         if (value !== null) headers[name] = value;
       }
-      return { body: await freshHit.text(), headers };
+      return { body: freshHit.body, headers };
     }
 
     let payload;
     try {
       payload = await fetchFromUpstream({ fetchImpl, now });
     } catch (error) {
-      const fallbackHit = await cache.match(fallbackKey);
-      const body = fallbackHit
-        ? await fallbackHit.text()
-        : JSON.stringify({ error: "market prices unavailable", message: String(error?.message ?? error) });
+      const fallbackHit = await readCache(fallbackKey);
+      const body = fallbackHit?.body ??
+        JSON.stringify({ error: "market prices unavailable", message: String(error?.message ?? error) });
       const headers = cacheHeaders(
         FALLBACK_COOLDOWN_SECONDS,
         { [fallbackHit ? FALLBACK_HEADER : UNAVAILABLE_HEADER]: "true" },

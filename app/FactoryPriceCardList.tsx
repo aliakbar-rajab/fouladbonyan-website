@@ -47,7 +47,11 @@ function quoteHandoffFor(
   return {
     product: quoteProductForCategory(groupId, categoryId) ?? "",
     categoryId,
+    catalogRowId: row.id,
     dimensions: row.title,
+    ...(row.unit && row.unit !== "کیلوگرم" && row.unit !== "تن"
+      ? { unit: row.unit === "شاخه" ? "شاخه" : "عدد" }
+      : {}),
   };
 }
 

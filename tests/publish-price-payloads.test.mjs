@@ -152,11 +152,22 @@ test("refresh-and-publish reports the Worker's structured rejection", async () =
   await assert.rejects(run.result, /HTTP 422.*میلگرد آجدار/);
 });
 
-test("refresh-and-publish reports a non-JSON Worker failure", async () => {
+test("refresh-and-publish reports a non-JSON Worker failure if verification and retry fail", async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  let posts = 0;
   const run = runRefresh(
-    () => new Response("upstream 502", { status: 502 }),
+    () => {
+      posts += 1;
+      return new Response("upstream 502", { status: 502 });
+    },
+    () => {
+      now += 10 * 60_000;
+      return new Response(null, { status: 404 });
+    },
   );
   await assert.rejects(run.result, /HTTP 502/);
+  assert.equal(posts, 2);
 });
 
 test("refresh-and-publish accepts a matching public snapshot after the deploy hook times out", async () => {
@@ -171,6 +182,24 @@ test("refresh-and-publish accepts a matching public snapshot after the deploy ho
     stage: "public-snapshot-confirmed",
     ...identifyPriceSnapshot(snapshot),
   });
+});
+
+test("refresh-and-publish checks the deployed snapshot after an inconclusive ingest response", async () => {
+  for (const fail of [
+    () => { throw new Error("connection reset"); },
+    () => new Response("gateway error", { status: 502 }),
+  ]) {
+    const run = runRefresh((_request, attempt) => {
+      assert.equal(attempt, 1);
+      return fail();
+    }, (request) => Response.json(snapshotIdentity(request)));
+    const { snapshot, publishResult } = await run.result;
+    assert.deepEqual(publishResult, {
+      ok: true,
+      stage: "public-snapshot-confirmed",
+      ...identifyPriceSnapshot(snapshot),
+    });
+  }
 });
 
 for (const retrySucceeds of [true, false]) {

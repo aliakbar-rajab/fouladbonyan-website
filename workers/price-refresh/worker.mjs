@@ -104,7 +104,11 @@ export default {
       }
 
       const finalStatus = { ...status, at, finishedAt: new Date().toISOString() };
-      await env.PRICE_DATA.put(STATUS_KEY, JSON.stringify(finalStatus));
+      try {
+        await env.PRICE_DATA.put(STATUS_KEY, JSON.stringify(finalStatus));
+      } catch (error) {
+        console.warn("Could not record price refresh status", error);
+      }
       const httpStatus = status.ok ? 200 : status.stage === "validation" ? 422 : 502;
       return json(finalStatus, { status: httpStatus });
     }

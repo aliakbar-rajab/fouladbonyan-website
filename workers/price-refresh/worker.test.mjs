@@ -189,6 +189,29 @@ test("POST /ingest with a valid payload stores it and calls the deploy hook with
   assert.equal(calledHooks[0].init.signal.aborted, false);
 });
 
+test("POST /ingest still reports an accepted deploy when the status write fails", async (t) => {
+  const previousStatus = '{"ok":null}';
+  const env = {
+    PRICE_DATA: fakeKv({ [STATUS_KEY]: previousStatus }),
+    PRICE_SNAPSHOT: fakeSnapshotBinding(),
+    INGEST_TOKEN: "secret",
+    DEPLOY_HOOK_URL: "https://deploy.example/hook",
+  };
+  const hook = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 202 }));
+  t.mock.method(console, "warn", () => {});
+
+  const response = await worker.fetch(new Request("https://price.example/ingest", {
+    method: "POST",
+    headers: { authorization: "Bearer secret" },
+    body: JSON.stringify(buildValidPayload()),
+  }), env);
+
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).stage, "deploy-hook-accepted");
+  assert.equal(hook.mock.callCount(), 1);
+  assert.equal(env.PRICE_DATA.store.get(STATUS_KEY), previousStatus);
+});
+
 test("POST /ingest marks status failed when the deploy hook times out", async (t) => {
   const { snapshot, diagnostics } = buildValidPayload();
   t.mock.method(globalThis, "fetch", async (_input, init) => {

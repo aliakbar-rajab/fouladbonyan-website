@@ -31,7 +31,7 @@ function fakeProductItem(index, titlePrefix = "میلگرد") {
   };
 }
 
-function fakeCatalogHtml({ length = 120, title = "تست", duplicateId = false, changeProducts } = {}) {
+function fakeCatalogHtml({ length = 120, title = "تست", duplicateId = false, changeProducts, extraFactory } = {}) {
   const products = Array.from({ length }, (_, index) =>
     fakeProductItem(index, title),
   );
@@ -39,7 +39,7 @@ function fakeCatalogHtml({ length = 120, title = "تست", duplicateId = false, 
   changeProducts?.(products);
   const shopData = {
     title,
-    products: [{ title: "کارخانه تست", productsitem: products }],
+    products: [{ title: "کارخانه تست", productsitem: products }, ...(extraFactory ? [extraFactory] : [])],
     price_compare: { date: "1404/01/01", percent: 1, status: "same" },
   };
   const nextData = { props: { pageProps: { shopData } } };
@@ -131,6 +131,38 @@ test("local refresh preserves retry-after, malformed-source, and no-fallback fai
       "retry-after: 1 must delay the next attempt by about one second",
     );
     await assert.rejects(readFile(outputPath, "utf8"), /ENOENT/);
+  });
+});
+
+test("a missing factory product list cannot replace a previously complete category", async (t) => {
+  t.mock.method(globalThis, "setTimeout", (fn) => {
+    queueMicrotask(fn);
+    return 0;
+  });
+  t.mock.method(console, "warn", () => {});
+
+  await withTempOutput(async (outputPath) => {
+    let targetUrl;
+    const extraFactory = { title: "Second factory", productsitem: [fakeProductItem(120)] };
+    const { snapshot: initial } = await updateLocalPriceSnapshot({
+      outputPath,
+      fetchImpl: async (url) => {
+        targetUrl ??= url;
+        return new Response(fakeCatalogHtml({ extraFactory }));
+      },
+    });
+    const { snapshot, diagnostics } = await updateLocalPriceSnapshot({
+      outputPath,
+      fetchImpl: async (url) => new Response(fakeCatalogHtml({
+        extraFactory: url === targetUrl ? { title: extraFactory.title } : extraFactory,
+      })),
+    });
+    const [before] = initial.catalogs[0].categories;
+    const [after] = snapshot.catalogs[0].categories;
+    assert.equal(diagnostics.fallbackCategories, 1);
+    assert.equal(after.carriedForward, true);
+    assert.equal(after.fetchedAt, before.fetchedAt);
+    assert.deepEqual(after.factories, before.factories);
   });
 });
 

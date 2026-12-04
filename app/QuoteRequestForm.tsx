@@ -511,7 +511,7 @@ export function QuoteRequestForm() {
                         }}
                       >
                         {priced.availableUnits.map((u) => (
-                          <option key={u}>{u}</option>
+                          <option key={u} value={u}>{u === unit ? priced.effectiveUnit : u}</option>
                         ))}
                       </select>
                     </span>

@@ -14,25 +14,6 @@ import { formatPersianNumber, toAsciiDigits } from "./persian-numbers.mjs";
 // 1. SEARCH TEXT NORMALIZATION & FILTERING
 // ---------------------------------------------------------------------------
 
-export type SearchableProductRow = {
-  product: string;
-  origin: string;
-  unit: string;
-  categoryId?: string;
-  factory?: string;
-  size?: string;
-  searchText?: string;
-  normalizedSearchText?: string;
-};
-
-export type SearchableProductGroup<
-  TRow extends SearchableProductRow = SearchableProductRow,
-> = {
-  id: string;
-  label: string;
-  rows: TRow[];
-};
-
 export function normalizeSearchText(value = ""): string {
   return toAsciiDigits(value)
     .trim()
@@ -48,23 +29,29 @@ export function normalizeSearchText(value = ""): string {
  * Generic in the group, because this only ever narrows the list it is given:
  * callers get back groups of the same shape they passed in.
  */
-export function filterProductGroups<TGroup extends SearchableProductGroup>(
+export function filterProductGroups<TGroup extends { rows: { normalizedSearchText: string }[] }>(
   groups: TGroup[],
   query: string,
 ): TGroup[] {
   const needle = normalizeSearchText(query);
   if (!needle) return groups;
+  const matchers = needle.split(" ").map((term) => {
+    if (!/^\d+(?:[./٫]\d+)*$/.test(term)) {
+      return (text: string) => text.includes(term);
+    }
+    // Keep numbers whole, including decimals, without losing sizes in pairs like 83×43.
+    const number = term.replaceAll(".", "\\.");
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\d]|\\d[./٫])${number}(?![\\p{L}\\d]|[./٫]\\d)`, "u",
+    );
+    return (text: string) => pattern.test(text);
+  });
 
   return groups
     .map((group) => ({
       ...group,
       rows: group.rows.filter((row) =>
-        (
-          row.normalizedSearchText ??
-          normalizeSearchText(
-            `${group.label} ${row.product} ${row.origin} ${row.unit} ${row.searchText ?? ""}`,
-          )
-        ).includes(needle),
+        matchers.every((matches) => matches(row.normalizedSearchText)),
       ),
     }))
     .filter((group) => group.rows.length > 0);

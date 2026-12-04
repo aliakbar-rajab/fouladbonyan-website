@@ -171,6 +171,7 @@ export type RawQuoteItem = {
   id: number;
   product: QuoteProductName | "";
   categoryId?: string;
+  catalogRowId?: number;
   quantity: string;
   unit: QuoteUnit;
   dimensions: string;
@@ -355,6 +356,7 @@ type ProductPricingBaseline = {
   unitPriceTomanPerKg: number | null;
   priceFetchedAt: string;
   pieceOptions: QuotePieceOptionChoice[];
+  rowsById: ReadonlyMap<number, CatalogRow>;
   branchWeight?: BranchWeightFormula;
 };
 
@@ -452,6 +454,9 @@ function extractPricingBaselines(
         unitPriceTomanPerKg: prices.length ? averageToman(prices) : null,
         priceFetchedAt: category.fetchedAt ?? catalogFetchedAt,
         pieceOptions: pieceOptions.filter(({ key }) => key.startsWith(`${category.id}:`)),
+        rowsById: new Map(category.factories.flatMap((factory) =>
+          factory.rows.map((row) => [row.id, row] as const),
+        )),
         branchWeight: isDefault && prices.length ? src.branchWeight : undefined,
       };
       byCategory.set(category.id, baseline);
@@ -585,10 +590,31 @@ function evaluateItemEstimate(
 
   const baseline = product ? baselines[product]?.get(raw?.categoryId ?? "") : undefined;
   const byPiece = isPieceUnit(unit);
-  const pieceOption = byPiece ? resolvePieceOption(pieceOptionKey, baseline) : undefined;
-  const kgPrice = baseline?.unitPriceTomanPerKg ?? null;
-  const needsSales = Boolean(raw?.categoryId) && (byPiece
-    ? !baseline?.branchWeight && !baseline?.pieceOptions.length
+  const catalogRowId = raw?.catalogRowId;
+  const hasCatalogRow = catalogRowId !== undefined;
+  const row = hasCatalogRow ? baseline?.rowsById.get(catalogRowId) : undefined;
+  const rowPrice = row && isPricedRow(row) ? row.price : null;
+  const pieceOptions = hasCatalogRow ? [] : baseline?.pieceOptions ?? [];
+  let pieceOption: QuotePieceOptionChoice | undefined;
+  if (byPiece && !hasCatalogRow) {
+    pieceOption = resolvePieceOption(pieceOptionKey, baseline);
+  } else if (baseline && row && rowPrice !== null &&
+    row.unit !== "کیلوگرم" && row.unit !== "تن" &&
+    unit === (row.unit === "شاخه" ? "شاخه" : "عدد")) {
+    pieceOption = {
+      key: `${raw?.categoryId}:${row.id}`,
+      label: localizeCatalogValue(row.title),
+      unit: row.unit,
+      priceToman: rowPrice,
+      priceFetchedAt: baseline.priceFetchedAt,
+    };
+  }
+  const kgPrice = hasCatalogRow
+    ? row?.unit === "کیلوگرم" ? rowPrice : null
+    : baseline?.unitPriceTomanPerKg ?? null;
+  const branchWeight = kgPrice !== null ? baseline?.branchWeight : undefined;
+  const needsSales = (hasCatalogRow || Boolean(raw?.categoryId)) && (byPiece
+    ? !branchWeight && !pieceOption && !pieceOptions.length
     : kgPrice === null);
   const effectiveUnit = pieceOption?.unit ?? unit;
 
@@ -599,12 +625,11 @@ function evaluateItemEstimate(
     baseline &&
     quantityNumeric !== null &&
     quantityNumeric > 0 &&
+    (!byPiece || Number.isInteger(quantityNumeric)) &&
     quantityNumeric <= maxQuantityForUnit(unit)
   ) {
     if (pieceOption) {
-      const candidateToman = Math.round(
-        pieceOption.priceToman * quantityNumeric,
-      );
+      const candidateToman = Math.round(pieceOption.priceToman) * quantityNumeric;
       if (isSafeToman(candidateToman)) {
         approximateTotalToman = candidateToman;
       }
@@ -623,21 +648,19 @@ function evaluateItemEstimate(
     } else if (
       byPiece &&
       kgPrice !== null &&
-      baseline.branchWeight === "rebar-12m" &&
+      branchWeight === "rebar-12m" &&
       rebarDiameterNumeric !== null &&
       rebarDiameterNumeric > 0
     ) {
-      const calculatedWeight = calculateRebarWeight(
+      const singleBranchWeight = calculateRebarWeight(
         rebarDiameterNumeric,
         REBAR_STANDARD_BRANCH_LENGTH_M,
-        Math.trunc(quantityNumeric),
+        1,
       );
-      if (calculatedWeight && Number.isFinite(calculatedWeight)) {
-        const candidateToman = Math.round(
-          kgPrice * calculatedWeight,
-        );
+      if (singleBranchWeight) {
+        const candidateToman = Math.round(kgPrice * singleBranchWeight) * quantityNumeric;
         if (isSafeToman(candidateToman)) {
-          weightInKg = calculatedWeight;
+          weightInKg = singleBranchWeight * quantityNumeric;
           approximateTotalToman = candidateToman;
         }
       }
@@ -683,8 +706,8 @@ function evaluateItemEstimate(
     approximateTotalRial,
     unitPriceRial,
     weightInKg,
-    requiresRebarDiameter: Boolean(baseline?.branchWeight),
-    pieceOptions: baseline?.pieceOptions ?? [],
+    requiresRebarDiameter: Boolean(branchWeight),
+    pieceOptions,
     availableUnits: supportsPieceUnits
       ? [...quoteUnits]
       : quoteUnits.filter((candidate) => !isPieceUnit(candidate)),
@@ -1106,6 +1129,11 @@ export function createQuoteRequest(
           }
         : {}),
     };
+
+    if (patch.catalogRowId === undefined &&
+      ("product" in patch || "categoryId" in patch || "dimensions" in patch)) {
+      delete next.catalogRowId;
+    }
 
     /*
      * A product that cannot be priced by the piece drops شاخه/عدد from its

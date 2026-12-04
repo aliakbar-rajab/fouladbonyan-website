@@ -197,6 +197,27 @@ test("createMarketPricesHandler requires a cache adapter", () => {
   );
 });
 
+test("cache read failures still allow a live response or the usual unavailable response", async () => {
+  for (const upstreamAvailable of [true, false]) {
+    let fetchCalls = 0;
+    const handler = createMarketPricesHandler({
+      cache: {
+        async match() { throw new Error("cache unavailable"); },
+        async put() {},
+      },
+      now: () => BASE_TIME,
+      fetch: async () => {
+        fetchCalls += 1;
+        return upstreamAvailable ? Response.json(upstreamBody()) : new Response(null, { status: 503 });
+      },
+    });
+
+    const response = await callHandler(handler);
+    assert.equal(response.status, upstreamAvailable ? 200 : 503);
+    assert.equal(fetchCalls, 1);
+  }
+});
+
 test("cold cache miss fetches, transforms, validates, and populates fresh + fallback caches", async () => {
   const clock = createClock();
   const cache = createMemoryCache(clock);

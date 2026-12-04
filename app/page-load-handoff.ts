@@ -18,7 +18,7 @@
  * writes immediately.
  */
 import type { ProductGroupId } from "./category-meta";
-import { isQuoteProduct, type QuoteProductName } from "./quote-request";
+import { isQuoteProduct, isQuoteUnit, type QuoteProductName, type QuoteUnit } from "./quote-request";
 
 export const QUOTE_HANDOFF_KEY = "bonyan-foulad-daria-quote-handoff-v1";
 export const CATALOG_FILTER_HANDOFF_KEY =
@@ -30,6 +30,8 @@ export type QuoteHandoff = {
   /** "" when the stored product name is unrecognized. */
   product: QuoteProductName | "";
   categoryId?: string;
+  catalogRowId?: number;
+  unit?: QuoteUnit;
   dimensions: string;
 };
 
@@ -140,6 +142,8 @@ function parseQuoteHandoff(raw: string | null): QuoteHandoff | null {
       product: rawProduct,
       dimensions: rawDimensions,
       categoryId: rawCategoryId,
+      catalogRowId,
+      unit,
     } = parsed as Record<string, unknown>;
     if (typeof rawProduct !== "string" || typeof rawDimensions !== "string") return null;
     const product = isQuoteProduct(rawProduct) ? rawProduct : "";
@@ -150,7 +154,15 @@ function parseQuoteHandoff(raw: string | null): QuoteHandoff | null {
       .slice(0, MAX_QUOTE_DIMENSIONS_LENGTH);
     if (!product && !dimensions) return null;
     const categoryId = nonEmptyString(rawCategoryId);
-    return { product, dimensions, ...(categoryId ? { categoryId } : {}) };
+    return {
+      product,
+      dimensions,
+      ...(categoryId ? { categoryId } : {}),
+      ...(categoryId && typeof catalogRowId === "number" && Number.isSafeInteger(catalogRowId) && catalogRowId > 0
+        ? { catalogRowId }
+        : {}),
+      ...(isQuoteUnit(unit) ? { unit } : {}),
+    };
   } catch {
     return null;
   }

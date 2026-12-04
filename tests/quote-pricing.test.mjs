@@ -130,7 +130,7 @@ test("a whole-number شاخه quantity priced by branch weight reconciles unit p
   const item = {
     id: 1,
     product: "میلگرد",
-    quantity: "3",
+    quantity: "7",
     unit: "شاخه",
     dimensions: "",
     rebarDiameterMm: "16",
@@ -143,10 +143,37 @@ test("a whole-number شاخه quantity priced by branch weight reconciles unit p
   const [line] = quote.items;
   assert.notEqual(line.unitPriceRial, null);
   assert.notEqual(line.totalRial, null);
-  assert.ok(
-    Math.abs(line.unitPriceRial * 3 - line.totalRial) <= 1,
-    `unit price (${line.unitPriceRial}) x 3 should reconcile with total (${line.totalRial})`,
-  );
+  assert.equal(line.unitPriceRial * 7, line.totalRial);
+});
+
+test("a quote linked to a catalog row uses that row or routes the item to sales", () => {
+  const snapshot = makeSnapshot([
+    makeGroupCatalog("rebar", [{
+      id: "ribbed",
+      rows: [
+        { id: 1, unit: "کیلوگرم", price: 60_000, title: "میلگرد ۱۶" },
+        { id: 2, unit: "کیلوگرم", price: null, title: "میلگرد ۱۴" },
+        { id: 3, unit: "کیلوگرم", price: 80_000, title: "میلگرد ۱۲" },
+      ],
+    }]),
+    sampleSnapshot.catalogs[1],
+  ]);
+  const quote = createQuoteRequest(snapshot);
+  const item = { product: "میلگرد", categoryId: "ribbed", unit: "تن", quantity: "1" };
+  assert.equal(evaluateItem(quote, item).approximateTotalToman, 70_000_000);
+  assert.equal(evaluateItem(quote, { ...item, catalogRowId: 1 }).approximateTotalToman, 60_000_000);
+  for (const catalogRowId of [2, 99]) {
+    const line = evaluateItem(quote, { ...item, catalogRowId });
+    assert.equal(line.approximateTotalToman, null);
+    assert.equal(line.estimate.kind, "sales");
+  }
+  const branch = evaluateItem(quote, {
+    product: "تیرآهن", categoryId: "beam", catalogRowId: 14, unit: "شاخه", quantity: "2",
+  });
+  assert.equal(branch.approximateTotalToman, 11_000_000);
+  assert.equal(branch.effectiveUnit, "شاخه");
+  const edited = quote.patchItem({ ...item, catalogRowId: 1 }, { dimensions: "میلگرد ۱۲" });
+  assert.equal(edited.catalogRowId, undefined);
 });
 
 test("a whole-number شاخه quantity priced from a real catalog piece option reconciles unit price x quantity with the total", () => {

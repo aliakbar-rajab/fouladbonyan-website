@@ -641,7 +641,7 @@ test("a catalog row carries validated product details into the quote form", asyn
 
   assert.deepEqual(
     storedHandoff(),
-    { product: "میلگرد", categoryId: "first", dimensions: "محصول 1" },
+    { product: "میلگرد", categoryId: "first", catalogRowId: 1, dimensions: "محصول 1" },
     "the click hands the row's category, product and dimensions to the quote form",
   );
   assert.equal(
@@ -745,6 +745,7 @@ test("the quote action is reachable and activatable from the keyboard", async ()
   assert.deepEqual(storedHandoff(), {
     product: "میلگرد",
     categoryId: "first",
+    catalogRowId: 1,
     dimensions: "محصول 1",
   });
   newPageLoad();
@@ -785,6 +786,7 @@ test("a modifier-click still opens normally and still hands off the prefill", as
   assert.deepEqual(storedHandoff(), {
     product: "میلگرد",
     categoryId: "first",
+    catalogRowId: 1,
     dimensions: "محصول 1",
   });
   newPageLoad();

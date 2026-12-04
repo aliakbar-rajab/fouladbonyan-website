@@ -122,7 +122,10 @@ function parseCatalogPage(html, source) {
 
   const factories = shopData.products
     .map((factoryGroup) => {
-      const unsortedRows = (factoryGroup.productsitem ?? []).map((item) => {
+      if (!Array.isArray(factoryGroup?.productsitem)) {
+        throw new Error(`${source.label}: فهرست محصولات کارخانه ${factoryGroup?.title ?? ""} معتبر نیست.`);
+      }
+      const unsortedRows = factoryGroup.productsitem.map((item) => {
         const rawPrice = item.price;
         const price = typeof rawPrice === "number" ||
           (typeof rawPrice === "string" && rawPrice.trim())
@@ -493,33 +496,34 @@ async function publishPayloads({
   const requestBody = JSON.stringify(payloads);
   const expected = identifyPriceSnapshot(payloads.snapshot);
   for (let attempt = 1; ; attempt += 1) {
-    const response = await fetchImpl(ingestUrl, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json; charset=utf-8",
-        authorization: `Bearer ${token}`,
-      },
-      body: requestBody,
-      signal: AbortSignal.timeout(30_000),
-    });
-    const result = await response.json().catch(() => ({}));
-    if (response.ok) return result;
-
-    const error = new Error(
-      `Cloudflare این داده را نپذیرفت (HTTP ${response.status}): ${result?.error ?? JSON.stringify(result)}`,
-    );
-    if (
-      !URL.canParse(siteUrl) ||
-      result?.stage !== "deploy-hook" ||
-      result.stored !== true ||
-      result.retryable !== true ||
-      result.sha256 !== expected.sha256 ||
-      result.fetchedAt !== expected.fetchedAt
-    ) {
-      throw error;
+    let response;
+    let requestError;
+    try {
+      response = await fetchImpl(ingestUrl, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          authorization: `Bearer ${token}`,
+        },
+        body: requestBody,
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch (error) {
+      requestError = error;
     }
+    const result = await response?.json().catch(() => null);
+    if (response?.ok && result?.ok === true) return result;
 
-    // A hook response can fail after Pages has already queued the build.
+    const error = requestError ?? new Error(
+      `Cloudflare این داده را نپذیرفت (HTTP ${response?.status}): ${result?.error ?? JSON.stringify(result)}`,
+    );
+    const ambiguous = !response || (!result?.stage && (response.ok || response.status >= 500));
+    const retryableHookFailure = result?.stage === "deploy-hook" &&
+      result.stored === true && result.retryable === true &&
+      result.sha256 === expected.sha256 && result.fetchedAt === expected.fetchedAt;
+    if (!URL.canParse(siteUrl) || !(ambiguous || retryableHookFailure)) throw error;
+
+    // The request can fail after Pages has already queued the build.
     try {
       await verifyPriceDeployment({ siteUrl, expected, fetchImpl, timeoutMs: 120_000 });
       return { ok: true, stage: "public-snapshot-confirmed", ...expected };

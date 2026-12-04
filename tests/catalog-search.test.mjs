@@ -9,8 +9,7 @@ import {
 import { mockCatalogs } from "./helpers/catalog-search-fixture.mjs";
 const { productGroups } = await import("../app/category-meta.ts");
 
-// Shaped like the rows the catalog search index produces: ASCII digits
-// in the title, plus the categoryId/factory/size/searchText navigation metadata.
+// Shaped like the rows the catalog search index produces.
 const normalizationGroups = [
   {
     id: "rebar",
@@ -23,7 +22,7 @@ const normalizationGroups = [
         categoryId: "ribbed",
         factory: "نیشابور",
         size: "16",
-        searchText: "میلگرد آجدار میلگرد 16 نیشابور آجدار A3 16 A3 نیشابور",
+        normalizedSearchText: "میلگرد آجدار میلگرد 16 نیشابور آجدار a3 16 a3 نیشابور",
       },
     ],
   },
@@ -38,7 +37,7 @@ const normalizationGroups = [
         categoryId: "black-sheet",
         factory: "فولاد مبارکه",
         size: "1",
-        searchText: "ورق سیاه ورق سیاه فولاد مبارکه ضخامت 2 میل رول 1000 st37",
+        normalizedSearchText: "ورق سیاه ورق سیاه فولاد مبارکه ضخامت 2 میل رول 1000 st37",
       },
     ],
   },
@@ -128,6 +127,22 @@ test("evaluateCatalogSearch normalizes Arabic Yeh/Kaf and Persian/Arabic digits"
   assert.equal(result.categories.length, 1);
   assert.equal(result.categories[0].categoryId, "simple");
   assert.deepEqual(result.categories[0].rowIds, new Set([3]));
+});
+
+test("search accepts reordered terms and matches numbers as whole tokens", async () => {
+  const groups = await buildCatalogSearchGroupsAsync(productGroups, mockCatalogs);
+  const results = evaluateCatalogSearch("۱۴ نیشابور میلگرد", groups);
+  assert.deepEqual(results.categories.map(({ rowIds }) => [...rowIds]), [[1]]);
+
+  const numericGroups = [{ rows: [
+    { normalizedSearchText: "ورق 2" },
+    { normalizedSearchText: "ورق 12" },
+    { normalizedSearchText: "ورق 2.5" },
+    { normalizedSearchText: "ورق st2" },
+  ] }];
+  assert.deepEqual(filterProductGroups(numericGroups, "۲ ورق"), [
+    { rows: [numericGroups[0].rows[0]] },
+  ]);
 });
 
 test("evaluateCatalogSearch handles queries with no matching products cleanly", async () => {
