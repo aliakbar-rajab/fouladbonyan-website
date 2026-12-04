@@ -220,15 +220,16 @@ test("POST /ingest marks status failed when the deploy hook times out", async (t
   assert.equal(body.ok, false);
   assert.equal(body.stage, "deploy-hook");
   assert.equal(body.stored, true);
+  assert.equal(body.retryable, true);
   assert.match(body.error, /timed out/i);
   assert.equal(storedStatus.ok, false);
   assert.equal(storedStatus.stage, "deploy-hook");
 });
 
-test("POST /ingest reports a failed deploy hook instead of claiming the refresh succeeded", async (t) => {
+test("POST /ingest reports a permanent deploy hook rejection", async (t) => {
   const { snapshot, diagnostics } = buildValidPayload();
   t.mock.method(globalThis, "fetch", async () =>
-    new Response("deploy rejected", { status: 500 }),
+    new Response("deploy rejected", { status: 403 }),
   );
   const env = {
     PRICE_DATA: fakeKv(),
@@ -252,6 +253,7 @@ test("POST /ingest reports a failed deploy hook instead of claiming the refresh 
   assert.equal(body.ok, false);
   assert.equal(body.stage, "deploy-hook");
   assert.equal(body.stored, true);
+  assert.equal(body.retryable, false);
   assert.equal(storedStatus.ok, false);
   assert.equal(storedStatus.stage, "deploy-hook");
 });

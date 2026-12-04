@@ -46,6 +46,7 @@ function quoteHandoffFor(
 ): QuoteHandoff {
   return {
     product: quoteProductForCategory(groupId, categoryId) ?? "",
+    categoryId,
     dimensions: row.title,
   };
 }

@@ -77,11 +77,11 @@ test("a direct category route activates its tab and scrolls to prices", async ()
   // Verify category H1, intro, and breadcrumb
   assert.equal(
     screen.getByRole("heading", { level: 1 }).textContent,
-    "قیمت روز تیرآهن IPE و هاش",
+    "قیمت تیرآهن IPE و هاش",
   );
   assert.match(
     document.body.textContent,
-    /مقایسه قیمت روز تیرآهن استاندارد اروپا/,
+    /مقایسه قیمت تیرآهن استاندارد اروپا/,
   );
   const breadcrumb = screen.getByRole("navigation", { name: "مسیر راهنما" });
   assert.ok(breadcrumb);
@@ -125,7 +125,7 @@ test("the development shell resolves a category directly from the pathname", asy
   );
   assert.equal(
     screen.getByRole("heading", { level: 1 }).textContent,
-    "قیمت روز ناودانی سبک و سنگین",
+    "قیمت ناودانی سبک و سنگین",
   );
 });
 
@@ -206,7 +206,7 @@ test("a direct category route keeps the price jump immediate under reduced motio
   // Verify rebar H1 is distinct
   assert.equal(
     screen.getByRole("heading", { level: 1 }).textContent,
-    "قیمت روز میلگرد آجدار و ساده",
+    "قیمت میلگرد آجدار و ساده",
   );
 
   await waitFor(() => {
@@ -252,7 +252,7 @@ test("a direct subcategory route activates its tab, sets 3-level breadcrumbs and
   // Verify subcategory H1
   assert.equal(
     screen.getByRole("heading", { level: 1 }).textContent,
-    "قیمت روز میلگرد ساده",
+    "قیمت میلگرد ساده",
   );
   // Verify 3-level breadcrumb
   const breadcrumb = screen.getByRole("navigation", { name: "مسیر راهنما" });
@@ -282,7 +282,7 @@ test("a subcategory route resolved from pathname or without explicit label resol
 
   assert.equal(
     screen.getByRole("heading", { level: 1 }).textContent,
-    "قیمت روز میلگرد آجدار (گرید A2، A3 و A4)",
+    "قیمت میلگرد آجدار (گرید A2، A3 و A4)",
   );
   const breadcrumb = screen.getByRole("navigation", { name: "مسیر راهنما" });
   assert.ok(breadcrumb);

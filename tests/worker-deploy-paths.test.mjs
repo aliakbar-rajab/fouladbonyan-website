@@ -6,6 +6,19 @@ import test from "node:test";
 const repoRoot = resolve(import.meta.dirname, "..");
 const workerDir = "workers/price-refresh";
 
+test("production price jobs require main and use repository secrets", async () => {
+  for (const [file, job, secret] of [
+    ["deploy-price-worker.yml", "deploy", "CLOUDFLARE_API_TOKEN"],
+    ["price-refresh.yml", "refresh", "PRICE_INGEST_TOKEN"],
+  ]) {
+    const workflow = await readFile(resolve(repoRoot, ".github/workflows", file), "utf8");
+    const jobBlock = workflow.split(`\n  ${job}:\n`)[1]?.split(/\n {0,2}\S/)[0] ?? "";
+    assert.match(jobBlock, /^ {4}if: github\.ref == 'refs\/heads\/main'$/m, file);
+    assert.doesNotMatch(jobBlock, /^ {4}environment:/m, file);
+    assert.ok(jobBlock.includes(`secrets.${secret}`), file);
+  }
+});
+
 // Every relative module a file statically imports. The Worker is bundled by
 // wrangler from these, so this is the set of files whose change alters what
 // the deployed Worker does.

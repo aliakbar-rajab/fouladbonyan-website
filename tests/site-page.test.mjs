@@ -125,6 +125,13 @@ test("every page renders the <title> and trail the build stamped into its head",
   }
 });
 
+test("catalog titles and headings do not label a static snapshot as today's prices", () => {
+  for (const page of pages.filter(({ route }) => route.kind === "catalog")) {
+    assert.doesNotMatch(page.title, /امروز|قیمت روز/, page.pageUrl);
+    assert.doesNotMatch(pageHero(page.route).h1, /امروز|قیمت روز/, page.pageUrl);
+  }
+});
+
 test("consolidated catalog routes resolve head, hero intro, FAQs, and collection items from one specification", () => {
   for (const groupId of ["beam", "angle", "channel"]) {
     const content = getSubcategoryContent(groupId, groupId);

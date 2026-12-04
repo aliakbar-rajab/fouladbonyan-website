@@ -1,8 +1,8 @@
 /**
  * Carries one-shot client state across a single page navigation via
  * sessionStorage -- price-row quote prefills to /quote-process/#quote-form and
- * MegaMenu factory/size quick-picks to catalog pages -- while absorbing legacy
- * URL query fallbacks, product checks, and input sanitization behind one seam.
+ * MegaMenu factory/size quick-picks to catalog pages -- while handling catalog
+ * filter query parameters and validating stored form inputs.
  *
  * Why sessionStorage instead of URL query strings: putting form or filter
  * state in `<a href>` links minted 1,700+ crawlable parameterised variants
@@ -27,8 +27,9 @@ export const CATALOG_FILTER_HANDOFF_KEY =
 const MAX_QUOTE_DIMENSIONS_LENGTH = 240;
 
 export type QuoteHandoff = {
-  /** "" when a stored or query value named something that is not a quote product. */
+  /** "" when the stored product name is unrecognized. */
   product: QuoteProductName | "";
+  categoryId?: string;
   dimensions: string;
 };
 
@@ -128,23 +129,6 @@ function nonEmptyString(value: unknown): string | undefined {
 // Quote Prefill Handoff
 // ---------------------------------------------------------------------------
 
-function normalizeQuotePrefill(
-  rawProduct: unknown,
-  rawDimensions: unknown,
-): QuoteHandoff | null {
-  if (typeof rawProduct !== "string" || typeof rawDimensions !== "string") {
-    return null;
-  }
-  const product = isQuoteProduct(rawProduct) ? rawProduct : "";
-  const dimensions = rawDimensions
-    .replace(/[\r\n\t]+/g, " ")
-    .replace(/\s{2,}/g, " ")
-    .trim()
-    .slice(0, MAX_QUOTE_DIMENSIONS_LENGTH);
-  if (!product && !dimensions) return null;
-  return { product, dimensions };
-}
-
 function parseQuoteHandoff(raw: string | null): QuoteHandoff | null {
   if (!raw) return null;
   try {
@@ -152,8 +136,21 @@ function parseQuoteHandoff(raw: string | null): QuoteHandoff | null {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return null;
     }
-    const { product, dimensions } = parsed as Record<string, unknown>;
-    return normalizeQuotePrefill(product, dimensions);
+    const {
+      product: rawProduct,
+      dimensions: rawDimensions,
+      categoryId: rawCategoryId,
+    } = parsed as Record<string, unknown>;
+    if (typeof rawProduct !== "string" || typeof rawDimensions !== "string") return null;
+    const product = isQuoteProduct(rawProduct) ? rawProduct : "";
+    const dimensions = rawDimensions
+      .replace(/[\r\n\t]+/g, " ")
+      .replace(/\s{2,}/g, " ")
+      .trim()
+      .slice(0, MAX_QUOTE_DIMENSIONS_LENGTH);
+    if (!product && !dimensions) return null;
+    const categoryId = nonEmptyString(rawCategoryId);
+    return { product, dimensions, ...(categoryId ? { categoryId } : {}) };
   } catch {
     return null;
   }
@@ -169,22 +166,9 @@ export function writeQuoteHandoff(handoff: QuoteHandoff): void {
   quoteSlot.write(handoff);
 }
 
-/**
- * Read the pending quote prefill from sessionStorage, falling back to legacy
- * `?product=&dimensions=` query params when no stored handoff is present.
- * Validates the product name and sanitizes dimensions.
- */
+/** Read the pending quote prefill from sessionStorage. */
 export function takeQuoteHandoff(): QuoteHandoff | null {
-  if (isPrerenderingDocument()) return null;
-  const stored = quoteSlot.read();
-  if (stored) return stored;
-
-  const params = locationSearchParams();
-  if (!params) return null;
-  return normalizeQuotePrefill(
-    params.get("product") ?? "",
-    params.get("dimensions") ?? "",
-  );
+  return quoteSlot.read();
 }
 
 /** Drop the cached quote handoff read so tests can exercise fresh page loads. */

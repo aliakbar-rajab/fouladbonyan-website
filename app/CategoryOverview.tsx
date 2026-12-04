@@ -4,6 +4,7 @@ import {
   type CategoryPricing,
 } from "./catalog-pricing.mjs";
 import type { CatalogCategory } from "./catalog-types";
+import { CatalogFreshnessNotice } from "./CatalogFreshnessNotice";
 import { formatPersianNumber } from "./persian-numbers.mjs";
 import {
   formatCatalogFetchedAt,
@@ -137,6 +138,7 @@ function CategoryOverviewContent({
           {group?.intro ??
             `دسته‌بندی‌های ${catalog.label} به همراه بازه قیمت هر نوع. برای مشاهده جدول کامل کارخانه‌ها، سایزها و استعلام لحظه‌ای، روی هر ردیف کلیک کنید.`}
         </p>
+        <CatalogFreshnessNotice fetchedAt={catalog.fetchedAt} />
       </div>
 
       <div

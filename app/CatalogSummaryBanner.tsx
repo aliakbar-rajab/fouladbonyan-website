@@ -1,10 +1,9 @@
 import { useMemo } from "react";
 import { categoryPricing } from "./catalog-pricing.mjs";
 import type { CatalogCategory } from "./catalog-types";
+import { CatalogFreshnessNotice } from "./CatalogFreshnessNotice";
 import { ContactLink } from "./ContactLink";
-import { toPersianDigits } from "./persian-numbers.mjs";
 import {
-  formatCatalogFetchedAt,
   presentPrice,
   presentPriceMovement,
 } from "./catalog-presentation";
@@ -41,8 +40,7 @@ export function CatalogSummaryBanner({
    * ۱٬۵۰۰ تا ۹۱٬۵۰۰ تومان» as this page's first sentence. The row itself still
    * shows its real price in the table below; only the aggregate ignores it.
    *
-   * Date and movement stay on `category.summary`: neither is distorted by a
-   * single row's price.
+   * Movement stays on `category.summary`.
    */
   const pricing = useMemo(() => categoryPricing(category), [category]);
   const options = {
@@ -66,13 +64,7 @@ export function CatalogSummaryBanner({
       <h3 id={`catalog-price-title-${category.id}`}>
         قیمت {category.label}
       </h3>
-      {category.carriedForward ? (
-        <p>
-          <strong>آخرین دریافت موفق قیمت‌ها</strong>{" "}
-          <time dateTime={fetchedAt}>{formatCatalogFetchedAt(fetchedAt)}</time>
-          {" "}بود. داده‌های این صفحه از همان دریافت هستند.
-        </p>
-      ) : null}
+      <CatalogFreshnessNotice fetchedAt={fetchedAt} carriedForward={category.carriedForward} />
       {pricing.kind === "unavailable" ? (
         <div className="zero-price-inquiry-card" role="region" aria-label={`استعلام فوری ${category.label}`}>
           <p>
@@ -105,11 +97,7 @@ export function CatalogSummaryBanner({
       ) : prices && (
         <>
           <p>
-            قیمت {category.label}
-            {!category.carriedForward && category.summary.date
-              ? ` (${toPersianDigits(category.summary.date)})`
-              : ""}
-            {" "}در بازه‌ای بین <b>{prices.min.text}</b> تا{" "}
+            قیمت {category.label} در بازه‌ای بین <b>{prices.min.text}</b> تا{" "}
             <b>{prices.max.text}</b> {prices.max.suffix}
             {taxIncluded
               ? " (با احتساب ارزش افزوده) "

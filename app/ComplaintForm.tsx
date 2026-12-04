@@ -161,6 +161,7 @@ export function ComplaintForm() {
       onSubmit={submit}
       onChange={(event) => {
         if (isFormFieldElement(event.target)) {
+          prepared.clear();
           handleFieldChange(event.target);
         }
       }}

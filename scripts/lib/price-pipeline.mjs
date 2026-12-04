@@ -4,6 +4,7 @@ import {
   BUILD_CATALOG_PATH,
   identifyPriceSnapshot,
   SNAPSHOT_HASH_HEADER,
+  verifyPriceDeployment,
 } from "./price-publication.mjs";
 import {
   compareNumericSizeValues,
@@ -59,21 +60,12 @@ function cleanText(value) {
     .trim();
 }
 
-function normalizeUnit(value) {
-  const unit = cleanText(value);
-  if (!unit) return "کیلوگرم";
-  return unit === "رکیلوگرم" ? "کیلوگرم" : unit;
+function rawMetaValue(item, key) {
+  return item[`meta-${key}`] ?? item.metas?.find((entry) => entry.title === key)?.value;
 }
 
 function metaValue(item, key) {
-  const directValue = item[`meta-${key}`];
-  if (directValue !== undefined && directValue !== null) {
-    return cleanText(directValue);
-  }
-  const meta = item.metas?.find((entry) => entry.title === key);
-  return meta?.value !== undefined && meta?.value !== null
-    ? cleanText(meta.value)
-    : "";
+  return cleanText(rawMetaValue(item, key));
 }
 
 function formatPersianDate(unixTimestamp) {
@@ -131,6 +123,19 @@ function parseCatalogPage(html, source) {
   const factories = shopData.products
     .map((factoryGroup) => {
       const unsortedRows = (factoryGroup.productsitem ?? []).map((item) => {
+        const rawPrice = item.price;
+        const price = typeof rawPrice === "number" ||
+          (typeof rawPrice === "string" && rawPrice.trim())
+          ? Number(rawPrice)
+          : NaN;
+        if (rawPrice !== null && (!Number.isFinite(price) || price < 0)) {
+          throw new Error(`${source.label}: قیمت ردیف ${item.id} در منبع وجود ندارد یا معتبر نیست.`);
+        }
+        const rawUnit = rawMetaValue(item, "واحد");
+        const unit = typeof rawUnit === "string" ? cleanText(rawUnit) : "";
+        if (price > 0 && !unit) {
+          throw new Error(`${source.label}: واحد ردیف قیمت‌دار ${item.id} در منبع وجود ندارد یا معتبر نیست.`);
+        }
         const trend = normalizeCatalogTrend(item.status, item.percent);
         const size = cleanText(source.deriveSize?.(item) ?? metaValue(item, "سایز"));
         const specification = source.deriveSpecification
@@ -151,7 +156,7 @@ function parseCatalogPage(html, source) {
         form: metaValue(item, "حالت"),
         approximateWeight: metaValue(item, "وزن تقریبی"),
         delivery: metaValue(item, "محل تحویل"),
-        unit: normalizeUnit(metaValue(item, "واحد")),
+        unit: unit === "رکیلوگرم" ? "کیلوگرم" : unit,
         factory:
           metaValue(item, "کارخانه") ||
           cleanText(factoryGroup.title ?? item.factory ?? ""),
@@ -162,7 +167,7 @@ function parseCatalogPage(html, source) {
                 .filter((entry) => entry.value),
             }
           : {}),
-        price: Number(item.price) > 0 ? Number(item.price) : null,
+        price: price > 0 ? price : null,
         percent: trend.percent,
         status: trend.status,
         updatedAt: Number(item.updated_at) || 0,
@@ -479,26 +484,49 @@ async function writeFileAtomic(outputPath, content) {
  */
 async function publishPayloads({
   endpoint,
+  siteUrl,
   token,
   payloads,
   fetchImpl = fetch,
 }) {
-  const response = await fetchImpl(endpointUrl(endpoint, "/ingest"), {
-    method: "POST",
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(payloads),
-    signal: AbortSignal.timeout(30_000),
-  });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(
-      `Cloudflare این داده را نپذیرفت (HTTP ${response.status}): ${body.error ?? JSON.stringify(body)}`,
+  const ingestUrl = endpointUrl(endpoint, "/ingest");
+  const requestBody = JSON.stringify(payloads);
+  const expected = identifyPriceSnapshot(payloads.snapshot);
+  for (let attempt = 1; ; attempt += 1) {
+    const response = await fetchImpl(ingestUrl, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        authorization: `Bearer ${token}`,
+      },
+      body: requestBody,
+      signal: AbortSignal.timeout(30_000),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (response.ok) return result;
+
+    const error = new Error(
+      `Cloudflare این داده را نپذیرفت (HTTP ${response.status}): ${result?.error ?? JSON.stringify(result)}`,
     );
+    if (
+      !URL.canParse(siteUrl) ||
+      result?.stage !== "deploy-hook" ||
+      result.stored !== true ||
+      result.retryable !== true ||
+      result.sha256 !== expected.sha256 ||
+      result.fetchedAt !== expected.fetchedAt
+    ) {
+      throw error;
+    }
+
+    // A hook response can fail after Pages has already queued the build.
+    try {
+      await verifyPriceDeployment({ siteUrl, expected, fetchImpl, timeoutMs: 120_000 });
+      return { ok: true, stage: "public-snapshot-confirmed", ...expected };
+    } catch {
+      if (attempt === 2) throw error;
+    }
   }
-  return body;
 }
 
 /**
@@ -506,6 +534,7 @@ async function publishPayloads({
  */
 export async function refreshAndPublishSnapshot({
   endpoint,
+  siteUrl,
   token,
   fallbackSnapshot = null,
   fetchImpl = fetch,
@@ -519,6 +548,7 @@ export async function refreshAndPublishSnapshot({
 
   const publishResult = await publishPayloads({
     endpoint,
+    siteUrl,
     token,
     payloads: { snapshot, diagnostics },
     fetchImpl,

@@ -24,17 +24,12 @@ afterEach(() => {
 });
 
 test("quote handoff drains sessionStorage once per load and stays stable across StrictMode re-reads", () => {
-  writeQuoteHandoff({ product: "میلگرد", dimensions: "میلگرد ۱۸" });
+  const handoff = { product: "میلگرد", categoryId: "stainless", dimensions: "میلگرد ۱۸" };
+  writeQuoteHandoff(handoff);
 
-  assert.deepEqual(takeQuoteHandoff(), {
-    product: "میلگرد",
-    dimensions: "میلگرد ۱۸",
-  });
+  assert.deepEqual(takeQuoteHandoff(), handoff);
   assert.equal(window.sessionStorage.getItem(QUOTE_HANDOFF_KEY), null);
-  assert.deepEqual(takeQuoteHandoff(), {
-    product: "میلگرد",
-    dimensions: "میلگرد ۱۸",
-  });
+  assert.deepEqual(takeQuoteHandoff(), handoff);
 });
 
 test("writing a new quote handoff invalidates the in-memory cache immediately", () => {
@@ -53,58 +48,20 @@ test("writing a new quote handoff invalidates the in-memory cache immediately", 
 
 test("quote handoff normalizes whitespace, caps dimensions at 240 chars, and checks product names", () => {
   const longText = "  میلگرد\n\t۱۸  " + "x".repeat(260);
-  window.history.replaceState(
-    {},
-    "",
-    `/quote-process/?product=${encodeURIComponent("محصول نامعتبر")}&dimensions=${encodeURIComponent(longText)}`,
-  );
+  writeQuoteHandoff({ product: "محصول نامعتبر", dimensions: longText });
+  const handoff = takeQuoteHandoff();
+  assert.ok(handoff);
+  assert.equal(handoff.product, "");
+  assert.equal(handoff.dimensions.length, 240);
+  assert.ok(handoff.dimensions.startsWith("میلگرد ۱۸ x"));
 
-  const fromUrl = takeQuoteHandoff();
-  assert.ok(fromUrl);
-  assert.equal(fromUrl.product, "");
-  assert.equal(fromUrl.dimensions.length, 240);
-  assert.ok(fromUrl.dimensions.startsWith("میلگرد ۱۸ x"));
-
-  resetQuoteHandoffCache();
-  window.history.replaceState(
-    {},
-    "",
-    `/quote-process/?product=${encodeURIComponent("محصول نامعتبر")}&dimensions=${encodeURIComponent("   \n\t  ")}`,
-  );
+  writeQuoteHandoff({ product: "محصول نامعتبر", dimensions: "   \n\t  " });
   assert.equal(takeQuoteHandoff(), null);
 });
 
-test("quote handoff gives sessionStorage precedence over legacy URL query params", () => {
-  writeQuoteHandoff({ product: "نبشی", dimensions: "نبشی ۵" });
-  window.history.replaceState(
-    {},
-    "",
-    `/quote-process/?product=${encodeURIComponent("تیرآهن")}&dimensions=${encodeURIComponent("IPE 16")}`,
-  );
-
-  assert.deepEqual(takeQuoteHandoff(), {
-    product: "نبشی",
-    dimensions: "نبشی ۵",
-  });
-  // StrictMode second call still keeps sessionStorage precedence after drain.
-  assert.deepEqual(takeQuoteHandoff(), {
-    product: "نبشی",
-    dimensions: "نبشی ۵",
-  });
-});
-
-test("quote handoff ignores malformed sessionStorage payloads and falls back to URL query", () => {
+test("quote handoff ignores malformed sessionStorage payloads", () => {
   window.sessionStorage.setItem(QUOTE_HANDOFF_KEY, "{not-json");
-  window.history.replaceState(
-    {},
-    "",
-    `/quote-process/?product=${encodeURIComponent("تیرآهن")}&dimensions=${encodeURIComponent("IPE 20")}`,
-  );
-
-  assert.deepEqual(takeQuoteHandoff(), {
-    product: "تیرآهن",
-    dimensions: "IPE 20",
-  });
+  assert.equal(takeQuoteHandoff(), null);
 });
 
 test("catalog filter handoff enforces group/category match, invalidates on write, and falls back to URL query", () => {

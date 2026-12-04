@@ -160,8 +160,8 @@ export function pageHead(route: SiteRoute): PageHead {
       }
       if (subcategory) {
         return {
-          title: `قیمت ${subcategory.label} امروز | ${siteConfig.brand.name}`,
-          description: `قیمت روز ${subcategory.label} از کارخانه‌های معتبر کشور. استعلام قیمت، مشخصات فنی و درخواست پیش‌فاکتور ${subcategory.label} با مشاوره تلفنی ${siteConfig.brand.name}.`,
+          title: `قیمت ${subcategory.label} | ${siteConfig.brand.name}`,
+          description: `جدول قیمت ${subcategory.label} از کارخانه‌های معتبر کشور. استعلام قیمت، مشخصات فنی و درخواست پیش‌فاکتور ${subcategory.label} با مشاوره تلفنی ${siteConfig.brand.name}.`,
         };
       }
       if (!group.seoTitle || !group.seoDescription) {
@@ -243,7 +243,7 @@ export function pageHero(route: SiteRoute): CatalogPageHero | null {
   const h1 = content
     ? content.h1
     : subcategory
-      ? `قیمت روز ${subcategory.label}`
+      ? `قیمت ${subcategory.label}`
       : group.h1;
   const intro = content
     ? content.heroIntro

@@ -51,24 +51,46 @@ function fakeCatalogHtml() {
   return `<script id="__NEXT_DATA__">${JSON.stringify({ props: { pageProps: { shopData } } })}</script>`;
 }
 
-const runRefresh = (ingestResponse) => {
-  let seenRequest;
+const runRefresh = (ingestResponse, readMarker) => {
+  const requests = [];
   const fetchImpl = async (url, init) => {
     if (url.endsWith("/ingest")) {
-      seenRequest = { url, init };
-      return ingestResponse();
+      const request = { url, init };
+      requests.push(request);
+      return ingestResponse(request, requests.length);
+    }
+    if (new URL(url).pathname === "/price-snapshot.json") {
+      assert.equal(new URL(url).origin, "https://site.example");
+      assert.equal(init.cache, "no-store");
+      return readMarker(requests.at(-1), requests.length);
     }
     return new Response(fakeCatalogHtml(), { status: 200 });
   };
   return {
-    seenRequest: () => seenRequest,
+    seenRequest: () => requests.at(-1),
     result: refreshAndPublishSnapshot({
       endpoint: "https://price.example",
+      siteUrl: "https://site.example",
       token: "test-worker-token",
       fetchImpl,
     }),
   };
 };
+
+function snapshotIdentity(request) {
+  return identifyPriceSnapshot(JSON.parse(request.init.body).snapshot);
+}
+
+function hookFailure(request, retryable = true) {
+  return Response.json({
+    ok: false,
+    stage: "deploy-hook",
+    stored: true,
+    retryable,
+    error: retryable ? "Deploy hook timed out" : "Deploy hook returned HTTP 403",
+    ...snapshotIdentity(request),
+  }, { status: 502 });
+}
 
 test("production verification waits until the deployed marker matches the submitted snapshot", async () => {
   const expected = identifyPriceSnapshot({ fetchedAt: "now", catalogs: [1] });
@@ -135,6 +157,65 @@ test("refresh-and-publish reports a non-JSON Worker failure", async () => {
     () => new Response("upstream 502", { status: 502 }),
   );
   await assert.rejects(run.result, /HTTP 502/);
+});
+
+test("refresh-and-publish accepts a matching public snapshot after the deploy hook times out", async () => {
+  const run = runRefresh((request, attempt) => {
+    assert.equal(attempt, 1);
+    return hookFailure(request);
+  }, (request) => Response.json(snapshotIdentity(request)));
+
+  const { snapshot, publishResult } = await run.result;
+  assert.deepEqual(publishResult, {
+    ok: true,
+    stage: "public-snapshot-confirmed",
+    ...identifyPriceSnapshot(snapshot),
+  });
+});
+
+for (const retrySucceeds of [true, false]) {
+  test(`refresh-and-publish retries the same payload once when the retry ${retrySucceeds ? "succeeds" : "fails"}`, async (t) => {
+    let now = Date.now();
+    t.mock.method(Date, "now", () => now);
+    const events = [];
+    let originalBody;
+    const run = runRefresh((request, attempt) => {
+      events.push(`post ${attempt}`);
+      if (attempt === 1) originalBody = request.init.body;
+      assert.equal(request.init.body, originalBody);
+      if (attempt === 2 && retrySucceeds) {
+        return Response.json({ ok: true, stage: "deploy-hook-accepted", ...snapshotIdentity(request) });
+      }
+      return hookFailure(request);
+    }, (request, attempt) => {
+      events.push(`check ${attempt}`);
+      now += 10 * 60_000;
+      return Response.json({ ...snapshotIdentity(request), fetchedAt: "older" });
+    });
+
+    if (retrySucceeds) {
+      const { publishResult } = await run.result;
+      assert.equal(publishResult.stage, "deploy-hook-accepted");
+      assert.deepEqual(events, ["post 1", "check 1", "post 2"]);
+    } else {
+      await assert.rejects(run.result, /HTTP 502.*Deploy hook timed out/);
+      assert.deepEqual(events, ["post 1", "check 1", "post 2", "check 2"]);
+    }
+  });
+}
+
+test("refresh-and-publish preserves a permanent deploy hook rejection", async () => {
+  let checkedMarker = false;
+  const run = runRefresh((request, attempt) => {
+    assert.equal(attempt, 1);
+    return hookFailure(request, false);
+  }, () => {
+    checkedMarker = true;
+    return new Response(null, { status: 404 });
+  });
+
+  await assert.rejects(run.result, /HTTP 502.*Deploy hook returned HTTP 403/);
+  assert.equal(checkedMarker, false);
 });
 
 test("refresh-and-publish normalizes a trailing slash in PRICE_DATA_ENDPOINT", async () => {

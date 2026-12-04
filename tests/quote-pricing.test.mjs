@@ -904,6 +904,45 @@ test("domain product and unit metadata arrays and type guards behave accurately"
   assert.equal(isQuoteUnit("متر"), false);
 });
 
+test("catalog-prefilled estimates use the selected category and sales unit", () => {
+  const quote = createQuoteRequest([
+    makeGroupCatalog("rebar", [
+      { id: "ribbed", rows: [{ id: 1, unit: "کیلوگرم", price: 109_683 }] },
+      { id: "stainless", rows: [{ id: 2, unit: "کیلوگرم", price: 1_728_000 }] },
+      { id: "alloy", rows: [{ id: 3, unit: "کیلوگرم", price: null }] },
+    ]),
+    makeGroupCatalog("pipe", [
+      { id: "scaffold-pipe", rows: [{ id: 1, unit: "کیلوگرم", price: 70_000 }] },
+      { id: "api-pipe", rows: [{ id: 2, unit: "شاخه", price: 5_000_000, title: "لوله API" }] },
+      { id: "gas-pipe", rows: [{ id: 3, unit: "شاخه", price: 6_000_000, title: "لوله گاز" }] },
+    ]),
+  ]);
+  const stainless = {
+    product: "میلگرد", categoryId: "stainless", quantity: "1", unit: "کیلوگرم",
+  };
+  assert.equal(evaluateItem(quote, stainless).approximateTotalToman, 1_728_000);
+  assert.equal(
+    evaluateItem(quote, quote.patchItem(stainless, { product: "میلگرد" })).approximateTotalToman,
+    109_683,
+  );
+  for (const item of [
+    { ...stainless, categoryId: "alloy" },
+    { ...stainless, categoryId: "missing" },
+    { ...stainless, unit: "شاخه", rebarDiameterMm: "16" },
+    { ...stainless, product: "لوله فولادی", categoryId: "api-pipe" },
+  ]) {
+    const estimate = evaluateItem(quote, item);
+    assert.equal(estimate.approximateTotalToman, null);
+    assert.equal(estimate.estimate.kind, "sales");
+  }
+  const pipe = evaluateItem(quote, {
+    product: "لوله فولادی", categoryId: "api-pipe", quantity: "2", unit: "شاخه",
+    pieceOptionKey: "api-pipe:2",
+  });
+  assert.deepEqual(pipe.pieceOptions.map(({ key }) => key), ["api-pipe:2"]);
+  assert.equal(pipe.approximateTotalToman, 10_000_000);
+});
+
 test("every catalog category's quote action names a quote product priced from its own catalog", async () => {
   const catalogs = await loadAllGroupCatalogs();
   const byGroup = new Map(catalogs.map((catalog) => [catalog.id, catalog]));

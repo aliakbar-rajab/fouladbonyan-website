@@ -85,15 +85,21 @@ export default {
       }
 
       if (status.ok) {
-        const deployError = await fetch(deployHook, {
+        const deployFailure = await fetch(deployHook, {
           method: "POST",
           signal: AbortSignal.timeout(DEPLOY_HOOK_TIMEOUT_MS),
         }).then(
-          (response) => response.ok ? null : `Deploy hook returned HTTP ${response.status}`,
-          (error) => error.name === "TimeoutError" ? "Deploy hook timed out" : "Deploy hook request failed",
+          ({ ok, status }) => ok ? null : {
+            error: `Deploy hook returned HTTP ${status}`,
+            retryable: status === 408 || status === 429 || status >= 500,
+          },
+          (error) => ({
+            error: error.name === "TimeoutError" ? "Deploy hook timed out" : "Deploy hook request failed",
+            retryable: true,
+          }),
         );
-        status = deployError
-          ? { ...status, ok: false, stage: "deploy-hook", error: deployError }
+        status = deployFailure
+          ? { ...status, ok: false, stage: "deploy-hook", ...deployFailure }
           : { ...status, stage: "deploy-hook-accepted" };
       }
 

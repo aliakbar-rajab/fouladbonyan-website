@@ -50,7 +50,7 @@ test("useCatalogWorkspace derives category overview for overview hubs and catalo
   assert.equal(rebarOverview.current.brandHref, "/");
   assert.equal(rebarOverview.current.activeGroup, "rebar");
   assert.equal(rebarOverview.current.hero?.label, "میلگرد");
-  assert.equal(rebarOverview.current.hero?.h1, "قیمت روز میلگرد آجدار و ساده");
+  assert.equal(rebarOverview.current.hero?.h1, "قیمت میلگرد آجدار و ساده");
 
   const { result: beamCatalog } = renderHook(() =>
     useCatalogWorkspace({
@@ -62,7 +62,7 @@ test("useCatalogWorkspace derives category overview for overview hubs and catalo
   assert.equal(beamCatalog.current.hero?.label, "تیرآهن");
   assert.match(
     beamCatalog.current.hero?.intro ?? "",
-    /مقایسه قیمت روز تیرآهن استاندارد اروپا/,
+    /مقایسه قیمت تیرآهن استاندارد اروپا/,
   );
 });
 

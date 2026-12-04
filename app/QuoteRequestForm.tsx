@@ -87,10 +87,7 @@ export function QuoteRequestForm() {
           const first = current[0];
           if (!first || first.product || first.dimensions) return current;
           return [
-            emptyQuoteRequest.patchItem(first, {
-              product: prefill.product,
-              dimensions: prefill.dimensions,
-            }),
+            emptyQuoteRequest.patchItem(first, prefill),
             ...current.slice(1),
           ];
         });
@@ -543,6 +540,8 @@ export function QuoteRequestForm() {
                           </span>
                         ) : null}
                       </>
+                    ) : estimate.kind === "sales" ? (
+                      <strong>استعلام فروش</strong>
                     ) : (
                       <strong>
                         <span aria-hidden="true">

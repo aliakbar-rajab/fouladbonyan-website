@@ -71,6 +71,7 @@ if (isDirectRun(import.meta.url)) {
   console.log("در حال دریافت و اعتبارسنجی قیمت‌ها از منبع...");
   const { snapshot, diagnostics, publishResult } = await refreshAndPublishSnapshot({
     endpoint,
+    siteUrl: siteConfig.siteUrl,
     token,
     fallbackSnapshot,
   });
@@ -85,11 +86,13 @@ if (isDirectRun(import.meta.url)) {
   }
 
   const expected = identifyPriceSnapshot(snapshot);
-  if (publishResult.stage !== "deploy-hook-accepted" || publishResult.sha256 !== expected.sha256) {
-    throw new Error("Price relay did not confirm the deploy hook for the submitted snapshot.");
+  const confirmedByMarker = publishResult.stage === "public-snapshot-confirmed";
+  if ((!confirmedByMarker && publishResult.stage !== "deploy-hook-accepted") || publishResult.sha256 !== expected.sha256) {
+    throw new Error("Price relay did not confirm publication for the submitted snapshot.");
   }
-  console.log(`Cloudflare ذخیره داده‌های قیمت و درخواست بازسازی نسخه ${expected.fetchedAt} را تأیید کرد.`);
-
-  await verifyPriceDeployment({ siteUrl: siteConfig.siteUrl, expected });
+  if (!confirmedByMarker) {
+    console.log(`Cloudflare ذخیره داده‌های قیمت و درخواست بازسازی نسخه ${expected.fetchedAt} را تأیید کرد.`);
+    await verifyPriceDeployment({ siteUrl: siteConfig.siteUrl, expected });
+  }
   console.log(`انتشار نسخه ${expected.fetchedAt} در سایت تأیید شد.`);
 }

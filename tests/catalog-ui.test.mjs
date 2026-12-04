@@ -99,12 +99,26 @@ for (const unit of ["شاخه", "برگ", "طاقه‌ای"]) {
     }));
 
     const summary = container.querySelector(".rebar-summary");
-    assert.ok(summary.querySelector("p").textContent.includes(`تومان / ${unit}`));
+    assert.ok(summary.querySelector("p:has(b)").textContent.includes(`تومان / ${unit}`));
     for (const stat of ["max", "min", "average"]) {
       assert.equal(summary.querySelector(`.is-${stat} small`).textContent, `تومان / ${unit}`);
     }
   });
 }
+
+test("the price summary dates its data and warns after a scheduled refresh is missed", (t) => {
+  const fetchedAt = "2026-12-03T17:30:00Z"; // Thursday 21:00 in Tehran.
+  const clock = t.mock.method(Date, "now", () => Date.parse("2026-12-04T10:00:00Z"));
+  const props = { catalog: { ...catalog, fetchedAt } };
+  const { container, rerender } = render(React.createElement(PriceCatalog, props));
+  const summary = container.querySelector(".rebar-summary");
+  assert.equal(summary.querySelector("time")?.dateTime, fetchedAt);
+  assert.doesNotMatch(summary.textContent, /به‌روز نیستند|امروز/);
+
+  clock.mock.mockImplementation(() => Date.parse("2026-12-05T03:30:00Z"));
+  rerender(React.createElement(PriceCatalog, props));
+  assert.match(summary.textContent, /قیمت‌ها به‌روز نیستند/);
+});
 
 test("the carried-forward category labels its own last retrieval time", () => {
   const fetchedAt = "2026-07-26T10:00:00.000Z";
@@ -627,8 +641,8 @@ test("a catalog row carries validated product details into the quote form", asyn
 
   assert.deepEqual(
     storedHandoff(),
-    { product: "میلگرد", dimensions: "محصول 1" },
-    "the click hands the row's product and dimensions to the quote form",
+    { product: "میلگرد", categoryId: "first", dimensions: "محصول 1" },
+    "the click hands the row's category, product and dimensions to the quote form",
   );
   assert.equal(
     defaultPrevented,
@@ -730,6 +744,7 @@ test("the quote action is reachable and activatable from the keyboard", async ()
   await withClickNavigation(() => user.keyboard("{Enter}"));
   assert.deepEqual(storedHandoff(), {
     product: "میلگرد",
+    categoryId: "first",
     dimensions: "محصول 1",
   });
   newPageLoad();
@@ -769,32 +784,10 @@ test("a modifier-click still opens normally and still hands off the prefill", as
   );
   assert.deepEqual(storedHandoff(), {
     product: "میلگرد",
+    categoryId: "first",
     dimensions: "محصول 1",
   });
   newPageLoad();
-});
-
-test("a shared ?product= quote link still prefills the form", async () => {
-  newPageLoad();
-  window.history.replaceState(
-    {},
-    "",
-    `/quote-process/?product=${encodeURIComponent("تیرآهن")}&dimensions=${encodeURIComponent("IPE 18")}`,
-  );
-  const { QuoteRequestForm } = await import("../app/QuoteRequestForm.tsx");
-  render(React.createElement(QuoteRequestForm));
-
-  await waitFor(() => {
-    assert.equal(
-      screen.getByRole("combobox", { name: "نوع محصول" }).value,
-      "تیرآهن",
-    );
-    assert.equal(
-      screen.getByRole("textbox", { name: "ابعاد، گرید یا استاندارد" }).value,
-      "IPE 18",
-    );
-  });
-  window.history.replaceState({}, "", "/");
 });
 
 test("a fractional شاخه quantity is rejected instead of producing a printed quote with a mismatched total", async () => {
@@ -1210,6 +1203,29 @@ test("QuoteRequestForm accepts Persian and Arabic numerals, uses native constrai
     "۱۰",
   );
   assert.equal(screen.queryByRole("alert"), null);
+});
+
+test("editing a complaint removes the copyable draft even when the next submission is invalid", async () => {
+  const { ComplaintForm } = await import("../app/ComplaintForm.tsx");
+  const { container } = render(React.createElement(ComplaintForm));
+  const form = container.querySelector("form");
+  for (const [name, value] of Object.entries({
+    fullName: "کاربر آزمایشی",
+    phone: "09121234567",
+    subject: "موضوع اولیه",
+    description: "این توضیح اولیه شکایت کاربر آزمایشی است.",
+  })) {
+    fireEvent.change(form.elements.namedItem(name), { target: { value } });
+  }
+  fireEvent.submit(form);
+  assert.ok(screen.getByRole("button", { name: /کپی/ }));
+
+  fireEvent.change(form.elements.namedItem("subject"), { target: { value: "موضوع جدید" } });
+  assert.ok(!screen.queryByRole("button", { name: /کپی/ }), "editing clears the copy button");
+  fireEvent.change(form.elements.namedItem("description"), { target: { value: "" } });
+  fireEvent.submit(form);
+  assert.equal(form.elements.namedItem("description").getAttribute("aria-invalid"), "true");
+  assert.equal(screen.queryByText("پیش‌نویس شکایت یا پیگیری"), null);
 });
 
 test("ComplaintForm syncs required/minLength/validity, conditional reference, and Persian/Arabic phones without alert flooding", async () => {

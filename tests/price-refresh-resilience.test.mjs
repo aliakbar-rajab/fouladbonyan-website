@@ -31,11 +31,12 @@ function fakeProductItem(index, titlePrefix = "میلگرد") {
   };
 }
 
-function fakeCatalogHtml({ length = 120, title = "تست", duplicateId = false } = {}) {
+function fakeCatalogHtml({ length = 120, title = "تست", duplicateId = false, changeProducts } = {}) {
   const products = Array.from({ length }, (_, index) =>
     fakeProductItem(index, title),
   );
   if (duplicateId) products[1].id = products[0].id;
+  changeProducts?.(products);
   const shopData = {
     title,
     products: [{ title: "کارخانه تست", productsitem: products }],
@@ -184,6 +185,54 @@ test("local refresh isolates an invalid category and preserves its legacy retrie
       assert.equal(fresh.carriedForward, undefined);
       assert.deepEqual(JSON.parse(await readFile(outputPath, "utf8")), snapshot);
     }
+  });
+});
+
+test("local refresh carries categories with missing price data but accepts explicit unavailable prices", async (t) => {
+  t.mock.method(globalThis, "setTimeout", (fn) => {
+    queueMicrotask(fn);
+    return 0;
+  });
+  t.mock.method(console, "warn", () => {});
+
+  await withTempOutput(async (outputPath) => {
+    const { snapshot: prior } = await updateLocalPriceSnapshot({
+      outputPath,
+      fetchImpl: async () => new Response(fakeCatalogHtml()),
+    });
+
+    const changes = new Map([
+      ["میلگرد-ساده", (rows) => {
+        for (const row of rows) delete row.price;
+      }],
+      ["میلگرد-آجدار", ([row]) => { delete row["meta-واحد"]; }],
+      ["میلگرد-استیل", ([row]) => { row.price = ""; }],
+      ["میلگرد-آلیاژی", (rows) => {
+        for (const [index, row] of rows.entries()) {
+          row.price = index % 2 === 0 ? 0 : null;
+          delete row["meta-واحد"];
+        }
+      }],
+    ]);
+
+    const { snapshot, diagnostics } = await updateLocalPriceSnapshot({
+      outputPath,
+      fetchImpl: async (url) => {
+        const slug = decodeURIComponent(new URL(url).pathname).split("/")[2];
+        return new Response(fakeCatalogHtml({ changeProducts: changes.get(slug) }));
+      },
+      onWarning: () => {},
+    });
+
+    assert.equal(diagnostics.fallbackCategories, 3);
+    assert.equal(diagnostics.freshCategories, diagnostics.totalCategories - 3);
+    const categories = new Map(snapshot.catalogs[0].categories.map((category) => [category.id, category]));
+    for (const category of prior.catalogs[0].categories.filter(({ id }) => id !== "alloy")) {
+      assert.deepEqual(categories.get(category.id), { ...category, carriedForward: true });
+    }
+    const unavailable = categories.get("alloy");
+    assert.equal(unavailable.carriedForward, undefined);
+    assert.ok(unavailable.factories.flatMap(({ rows }) => rows).every(({ price }) => price === null));
   });
 });
 

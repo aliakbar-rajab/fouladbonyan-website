@@ -135,7 +135,7 @@ test("F5: subcategory landing pages have unique metadata, crawlable breadcrumbs,
     // Title
     const titleMatch = html.match(/<title>([^<]+)<\/title>/)?.[1];
     assert.ok(titleMatch, `${pagePath} must have a title`);
-    assert.match(titleMatch, new RegExp(`قیمت (?:روز )?${sub.label}`));
+    assert.match(titleMatch, new RegExp(`قیمت ${sub.label}`));
     titles.add(titleMatch);
 
     // Canonical
@@ -159,7 +159,7 @@ test("F5: subcategory landing pages have unique metadata, crawlable breadcrumbs,
     );
 
     // H1
-    const h1Match = html.match(/<h1><span>(قیمت روز [^<]+)<\/span><\/h1>/)?.[1];
+    const h1Match = html.match(/<h1><span>(قیمت [^<]+)<\/span><\/h1>/)?.[1];
     assert.ok(h1Match, `${pagePath} must have subcategory H1`);
     assert.match(h1Match, new RegExp(sub.label));
     h1s.add(h1Match);
@@ -729,7 +729,7 @@ test("category and subcategory pages use category-specific og:image and distinct
 
   // H1 and H2 distinctness on subcategory page
   const h1Match = ribbedHtml.match(/<h1><span>([^<]+)<\/span><\/h1>/)?.[1];
-  assert.equal(h1Match, "قیمت روز میلگرد آجدار (گرید A2، A3 و A4)");
+  assert.equal(h1Match, "قیمت میلگرد آجدار (گرید A2، A3 و A4)");
   assert.match(
     ribbedHtml,
     /<h2>جدول قیمت و مشخصات فنی میلگرد آجدار<\/h2>/,

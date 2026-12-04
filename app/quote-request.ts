@@ -170,6 +170,7 @@ export type QuotePieceOptionChoice = {
 export type RawQuoteItem = {
   id: number;
   product: QuoteProductName | "";
+  categoryId?: string;
   quantity: string;
   unit: QuoteUnit;
   dimensions: string;
@@ -200,6 +201,7 @@ export type QuotePricingStatus = "loading" | "error" | "ready";
  */
 export type QuoteLineEstimate =
   | { kind: "loading" }
+  | { kind: "sales" }
   | { kind: "none"; hint?: string }
   | { kind: "priced"; total: number; rate?: string };
 
@@ -350,15 +352,14 @@ export type QuoteRequest = {
 // ---------------------------------------------------------------------------
 
 type ProductPricingBaseline = {
-  product: QuoteProductName;
-  unitPriceTomanPerKg: number;
+  unitPriceTomanPerKg: number | null;
   priceFetchedAt: string;
   pieceOptions: QuotePieceOptionChoice[];
   branchWeight?: BranchWeightFormula;
 };
 
 type QuotePricingBaselines = Partial<
-  Record<QuoteProductName, ProductPricingBaseline>
+  Record<QuoteProductName, Map<string, ProductPricingBaseline>>
 >;
 
 const averageToman = (prices: number[]) =>
@@ -437,26 +438,27 @@ function extractPricingBaselines(
     const categoryOf = (id: string) =>
       catalog.categories.find((category) => category.id === id);
 
-    const pricedCategory = categoryOf(
-      src.categoryId ?? catalog.initialCategoryId,
-    );
-    if (!pricedCategory) continue;
-
-    const prices = extractKilogramPrices(pricedCategory);
-    if (!prices.length) continue;
-
-    const pieceOptions = (src.pieceSources ?? []).flatMap(
-      ({ categoryId, unit }) =>
-        extractPieceOptions(categoryOf(categoryId), unit, catalogFetchedAt),
+    const defaultCategoryId = src.categoryId ?? catalog.initialCategoryId;
+    const byCategory = new Map<string, ProductPricingBaseline>();
+    baselines[product] = byCategory;
+    const pieceOptions = (src.pieceSources ?? []).flatMap(({ categoryId, unit }) =>
+      extractPieceOptions(categoryOf(categoryId), unit, catalogFetchedAt),
     );
 
-    baselines[product] = {
-      product,
-      unitPriceTomanPerKg: averageToman(prices),
-      priceFetchedAt: pricedCategory.fetchedAt ?? catalogFetchedAt,
-      pieceOptions,
-      ...(src.branchWeight ? { branchWeight: src.branchWeight } : {}),
-    };
+    for (const category of catalog.categories) {
+      const prices = extractKilogramPrices(category);
+      const isDefault = category.id === defaultCategoryId;
+      const baseline: ProductPricingBaseline = {
+        unitPriceTomanPerKg: prices.length ? averageToman(prices) : null,
+        priceFetchedAt: category.fetchedAt ?? catalogFetchedAt,
+        pieceOptions: pieceOptions.filter(({ key }) => key.startsWith(`${category.id}:`)),
+        branchWeight: isDefault && prices.length ? src.branchWeight : undefined,
+      };
+      byCategory.set(category.id, baseline);
+      if (isDefault && prices.length) {
+        byCategory.set("", { ...baseline, pieceOptions });
+      }
+    }
   }
 
   return baselines;
@@ -512,12 +514,14 @@ function resolvePieceOption(
 function deriveLineEstimate(
   priced: Omit<QuoteItemEstimate, "estimate">,
   pricingStatus: QuotePricingStatus,
+  needsSales: boolean,
 ): QuoteLineEstimate {
   const { product, quantity, unit, approximateTotalToman, pieceOption } = priced;
   const byPiece = priced.isPieceUnit;
 
   if (pricingStatus === "loading") return { kind: "loading" };
   if (pricingStatus === "error" || !product) return { kind: "none" };
+  if (needsSales) return { kind: "sales" };
   if (byPiece && priced.requiresRebarDiameter && !priced.rebarDiameterMm) {
     return {
       kind: "none",
@@ -579,8 +583,13 @@ function evaluateItemEstimate(
       ? rawUnit
       : "تن";
 
-  const baseline = product ? baselines[product] : undefined;
-  const pieceOption = resolvePieceOption(pieceOptionKey, baseline);
+  const baseline = product ? baselines[product]?.get(raw?.categoryId ?? "") : undefined;
+  const byPiece = isPieceUnit(unit);
+  const pieceOption = byPiece ? resolvePieceOption(pieceOptionKey, baseline) : undefined;
+  const kgPrice = baseline?.unitPriceTomanPerKg ?? null;
+  const needsSales = Boolean(raw?.categoryId) && (byPiece
+    ? !baseline?.branchWeight && !baseline?.pieceOptions.length
+    : kgPrice === null);
   const effectiveUnit = pieceOption?.unit ?? unit;
 
   let approximateTotalToman: number | null = null;
@@ -599,12 +608,12 @@ function evaluateItemEstimate(
       if (isSafeToman(candidateToman)) {
         approximateTotalToman = candidateToman;
       }
-    } else if (unit === "تن" || unit === "کیلوگرم") {
+    } else if (!byPiece && kgPrice !== null) {
       const candidateWeight =
         unit === "تن" ? quantityNumeric * 1_000 : quantityNumeric;
       if (Number.isFinite(candidateWeight) && candidateWeight > 0) {
         const candidateToman = Math.round(
-          baseline.unitPriceTomanPerKg * candidateWeight,
+          kgPrice * candidateWeight,
         );
         if (isSafeToman(candidateToman)) {
           weightInKg = candidateWeight;
@@ -612,6 +621,8 @@ function evaluateItemEstimate(
         }
       }
     } else if (
+      byPiece &&
+      kgPrice !== null &&
       baseline.branchWeight === "rebar-12m" &&
       rebarDiameterNumeric !== null &&
       rebarDiameterNumeric > 0
@@ -623,7 +634,7 @@ function evaluateItemEstimate(
       );
       if (calculatedWeight && Number.isFinite(calculatedWeight)) {
         const candidateToman = Math.round(
-          baseline.unitPriceTomanPerKg * calculatedWeight,
+          kgPrice * calculatedWeight,
         );
         if (isSafeToman(candidateToman)) {
           weightInKg = calculatedWeight;
@@ -677,7 +688,7 @@ function evaluateItemEstimate(
     availableUnits: supportsPieceUnits
       ? [...quoteUnits]
       : quoteUnits.filter((candidate) => !isPieceUnit(candidate)),
-    isPieceUnit: isPieceUnit(unit),
+    isPieceUnit: byPiece,
     /*
      * Per-kilogram figure shown in the form's hint. Distinct from
      * `unitPriceRial`, which is per *order* unit (tonne or branch) for the
@@ -691,7 +702,7 @@ function evaluateItemEstimate(
 
   return {
     ...baseEstimate,
-    estimate: deriveLineEstimate(baseEstimate, pricingStatus),
+    estimate: deriveLineEstimate(baseEstimate, pricingStatus, needsSales),
   };
 }
 
@@ -1086,6 +1097,7 @@ export function createQuoteRequest(
         ? {
             rebarDiameterMm: patch.rebarDiameterMm ?? "",
             pieceOptionKey: patch.pieceOptionKey ?? "",
+            ...(item.categoryId || patch.categoryId ? { categoryId: patch.categoryId } : {}),
           }
         : {}),
       ...("unit" in patch
