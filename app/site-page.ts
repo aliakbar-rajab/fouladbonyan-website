@@ -8,9 +8,11 @@ import {
   type ProductGroup,
   type ProductGroupId,
 } from "./category-meta";
-import type { GroupCatalog } from "./catalog-reader";
+import { categoryPricing, countPricedFactories } from "./catalog-pricing.mjs";
+import type { CatalogCategory, GroupCatalog } from "./catalog-types";
 import { guideIndex, guidePageDefinitions } from "./guide-page-data";
 import { infoPageDefinitions } from "./info-page-data";
+import { formatPersianNumber } from "./persian-numbers.mjs";
 import { siteConfig } from "./site-config";
 import { siteRoutePath, type SiteRoute } from "./site-route";
 import {
@@ -146,12 +148,28 @@ export function standaloneCatalogSubcategories<T extends { id: string }>(
   return categories.filter((sub) => !isConsolidatedSubcategory(groupId, sub.id));
 }
 
-export function pageHead(route: SiteRoute): PageHead {
+export function pageHead(route: SiteRoute, catalogCategory?: CatalogCategory): PageHead {
   switch (route.kind) {
     case "home":
       return siteConfig.home;
     case "catalog": {
       const { group, subcategory, content } = resolveCatalogPage(route);
+      if (catalogCategory && categoryPricing(catalogCategory).kind === "unavailable") {
+        const label = catalogCategory.label;
+        return {
+          title: `استعلام قیمت ${label} | ${siteConfig.brand.name}`,
+          description: content?.inquiryDescription ??
+            `مشخصات ${label} را بررسی کنید و برای استعلام قیمت، تأیید موجودی و دریافت پیش‌فاکتور با واحد فروش ${siteConfig.brand.name} تماس بگیرید.`,
+        };
+      }
+      if (catalogCategory?.id === "ribbed" && group.id === "rebar" && content) {
+        const listed = formatPersianNumber(catalogCategory.factories.length);
+        const priced = formatPersianNumber(countPricedFactories(catalogCategory));
+        return {
+          title: content.seoTitle,
+          description: `مقایسه مشخصات میلگرد آجدار A2، A3 و A4 در کاتالوگ ${listed} کارخانه. قیمت عددی برای ${priced} کارخانه، همراه با امکان استعلام تلفنی و دریافت پیش‌فاکتور.`,
+        };
+      }
       if (content) {
         return {
           title: content.seoTitle,
@@ -318,12 +336,15 @@ export function catalogCollectionItems(
   }));
 }
 
-/** Complete page specification derived from a route alone. */
+/** Complete page specification, with pricing-aware metadata for catalog table routes. */
 export function pageSpec(
   route: SiteRoute,
-  { siteUrl = siteConfig.siteUrl }: { siteUrl?: string } = {},
+  { siteUrl = siteConfig.siteUrl, catalogCategory }: {
+    siteUrl?: string;
+    catalogCategory?: CatalogCategory;
+  } = {},
 ): PageSpec {
-  const head = pageHead(route);
+  const head = pageHead(route, catalogCategory);
   const breadcrumb = pageBreadcrumb(route);
   const hero = pageHero(route);
   const faqs = pageFaqs(route);

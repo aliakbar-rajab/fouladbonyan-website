@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from "react";
+import { useContext, useSyncExternalStore } from "react";
 import { formatCatalogFetchedAt } from "./catalog-presentation";
+import { PriceRenderTime } from "./price-render-time";
 
 const tehranHour = new Intl.DateTimeFormat("en", {
   timeZone: "Asia/Tehran",
@@ -35,6 +36,7 @@ export function CatalogFreshnessNotice({
   fetchedAt: string;
   carriedForward?: boolean;
 }) {
+  const renderedAt = useContext(PriceRenderTime);
   const deadline = refreshDeadline(fetchedAt);
   const overdue = useSyncExternalStore(
     (notify) => {
@@ -44,7 +46,7 @@ export function CatalogFreshnessNotice({
       return () => window.clearTimeout(timeout);
     },
     () => Date.now() >= deadline,
-    () => false,
+    () => renderedAt >= deadline,
   );
   const stale = carriedForward || overdue;
 

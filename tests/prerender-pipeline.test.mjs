@@ -465,16 +465,78 @@ test("compileStaticSite builds virtual files, sitemap, and redirects in-process"
   assert.equal(compiled.sitemapCount, 61);
   assert.equal(compiled.files.get("sitemap.xml"), compiled.sitemapXml);
   assert.equal(compiled.files.get("_redirects"), compiled.redirectsText);
-  assert.deepEqual(JSON.parse(compiled.files.get("price-snapshot.json")), {
+  const { rebarWeightChart, ...snapshotIdentity } = JSON.parse(compiled.files.get("price-snapshot.json"));
+  assert.deepEqual(snapshotIdentity, {
     fetchedAt: snapshot.fetchedAt,
     sha256: createHash("sha256").update(JSON.stringify(snapshot)).digest("hex"),
   });
+  assert.match(rebarWeightChart.sha256, /^[a-f0-9]{64}$/);
   assert.ok(compiled.files.has("index.html"));
   assert.ok(compiled.files.has("rebar/ribbed/index.html"));
   assert.ok(compiled.files.has("angle/angle/index.html"));
   assert.match(compiled.files.get("index.html"), /<link rel="canonical" href="https:\/\/example\.test\/" \/>/);
   assert.match(compiled.sitemapXml, /<loc>https:\/\/example\.test\/rebar\/<\/loc>/);
   assert.match(compiled.redirectsText, /^\/angle\/angle\/ \/angle\/ 301$/m);
+});
+
+test("the rebar guide date changes with its rendered data and stays put on a repeat fetch", async () => {
+  const snapshot = JSON.parse(await readFile(new URL("../app/data/catalog-prices.json", import.meta.url), "utf8"));
+  snapshot.fetchedAt = "2026-12-06T10:00:00.000Z";
+  const build = (publishedRebarWeightChart) =>
+    compileStaticSite({ templateHtml: MOCK_TEMPLATE, snapshot, publishedRebarWeightChart });
+  const marker = (compiled) => JSON.parse(compiled.files.get("price-snapshot.json")).rebarWeightChart;
+  const first = marker(await build());
+
+  snapshot.fetchedAt = "2026-12-07T10:00:00.000Z";
+  const ribbed = snapshot.catalogs.find(({ id }) => id === "rebar").categories.find(({ id }) => id === "ribbed");
+  ribbed.fetchedAt = snapshot.fetchedAt;
+  assert.deepEqual(marker(await build(first)), first);
+
+  for (const { rows } of ribbed.factories) {
+    for (const row of rows) {
+      if (row.price > 0) row.price *= 2;
+    }
+  }
+  const changed = await build(first);
+  assert.notEqual(marker(changed).sha256, first.sha256);
+  assert.equal(marker(changed).lastmod, "2026-12-07");
+  assert.match(changed.sitemapXml, /\/guide\/rebar-weight-chart\/<\/loc>\s*<lastmod>2026-12-07<\/lastmod>/);
+  assert.match(changed.files.get("guide/rebar-weight-chart/index.html"), /"dateModified":"2026-12-07"/);
+
+  snapshot.fetchedAt = "2026-12-08T10:00:00.000Z";
+  ribbed.filters.sizes.push("42");
+  assert.equal(marker(await build(marker(changed))).lastmod, "2026-12-08");
+});
+
+test("prerendered price pages include stale notices and quote-led metadata when appropriate", async () => {
+  const snapshot = JSON.parse(await readFile(new URL("../app/data/catalog-prices.json", import.meta.url), "utf8"));
+  const ribbed = snapshot.catalogs.find(({ id }) => id === "rebar").categories.find(({ id }) => id === "ribbed");
+  ribbed.fetchedAt = "2026-12-05T05:30:00.000Z";
+  for (const factory of ribbed.factories.slice(1)) {
+    for (const row of factory.rows) row.price = null;
+  }
+  ribbed.factories[0].rows[0].price = 100_000;
+
+  const spiral = snapshot.catalogs.find(({ id }) => id === "pipe").categories.find(({ id }) => id === "spiral-pipe");
+  for (const { rows } of spiral.factories) {
+    for (const row of rows) row.price = null;
+  }
+  const build = (time) => compileStaticSite({
+    templateHtml: MOCK_TEMPLATE,
+    snapshot,
+    priceRenderedAt: Date.parse(time),
+  });
+  const fresh = await build("2026-12-05T07:25:00.000Z");
+  const ribbedHtml = fresh.files.get("rebar/ribbed/index.html");
+  assert.doesNotMatch(ribbedHtml, /قیمت‌ها به‌روز نیستند/);
+  assert.match(ribbedHtml, /<meta name="description" content="[^"]+قیمت عددی برای ۱ کارخانه/);
+  assert.match(fresh.files.get("pipe/spiral-pipe/index.html"), /<title>استعلام قیمت لوله اسپیرال/);
+  assert.match(fresh.files.get("pipe/spiral-pipe/index.html"), /<meta name="description" content="مشخصات لوله اسپیرال[^"]+استعلام قیمت/);
+
+  spiral.factories[0].rows[0].price = 100_000;
+  const stale = await build("2026-12-05T07:30:00.000Z");
+  assert.match(stale.files.get("rebar/ribbed/index.html"), /<strong>قیمت‌ها به‌روز نیستند\.<\/strong>/);
+  assert.match(stale.files.get("pipe/spiral-pipe/index.html"), /<title>قیمت لوله اسپیرال/);
 });
 
 test("buildRedirectHtml escapes URL/label and emits no inline script", () => {

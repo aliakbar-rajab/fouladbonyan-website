@@ -37,6 +37,11 @@ export function isPricedRow(row) {
   );
 }
 
+/** @param {Parameters<typeof categoryPricedRows>[0]} category */
+export function countPricedFactories(category) {
+  return category.factories.filter((factory) => factory.rows.some(isPricedRow)).length;
+}
+
 /**
  * All priced rows of one category, across its factory groups.
  * @param {{ factories: { rows: { price: number | null, unit?: string, size?: string, specification?: string }[] }[] }} category

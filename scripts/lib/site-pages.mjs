@@ -43,16 +43,23 @@ import {
  * The shared parts of a descriptor, from the route: head, JSON-LD trail,
  * root element, the root's route attributes and where the page is written.
  */
-async function describeRoute(route, siteUrl, { guideReference } = {}) {
-  const spec = pageSpec(route, { siteUrl });
+async function describeRoute(route, siteUrl, { guideReference, catalogCategory, priceRenderedAt }) {
+  const spec = pageSpec(route, { siteUrl, catalogCategory });
+  const location = routeLocation(route, siteUrl);
+  const hasPriceNotice = route.kind === "catalog" ||
+    (route.kind === "guide" && route.guide === "rebar-weight-chart");
+  const renderTime = hasPriceNotice ? priceRenderedAt : undefined;
   return {
     spec,
     descriptor: {
-      ...routeLocation(route, siteUrl),
+      ...location,
+      rootAttributes: hasPriceNotice
+        ? `${location.rootAttributes} data-price-rendered-at="${renderTime}"`
+        : location.rootAttributes,
       route,
       title: spec.head.title,
       description: spec.head.description,
-      rootElement: await loadPageElement(route, { guideReference }),
+      rootElement: await loadPageElement(route, { guideReference, priceRenderedAt: renderTime }),
       pageModuleSource: routePageSource(route),
       breadcrumb: spec.breadcrumb.map((crumb) => ({
         name: crumb.label,
@@ -86,12 +93,15 @@ export async function collectSitePageDescriptors({
   overviewSummaries,
   reference,
   siteUrl = siteConfig.siteUrl,
+  priceRenderedAt = Date.now(),
+  rebarWeightChart,
 }) {
   const rootLastmod = snapshot.fetchedAt.slice(0, 10);
   const organizationData = buildOrganizationStructuredData(siteUrl);
   const homeGraphData = buildHomeGraphStructuredData(siteUrl);
   const menuPayload = { id: pagePayloadIds.menu, data: menuCatalog };
-  const describe = (route) => describeRoute(route, siteUrl);
+  const describe = (route, catalogCategory) =>
+    describeRoute(route, siteUrl, { catalogCategory, priceRenderedAt });
 
   const pages = [];
 
@@ -126,14 +136,15 @@ export async function collectSitePageDescriptors({
 
     // Category landing page
     const groupRoute = { kind: "catalog", category: group.id };
-    const datedCategories = isDirectCatalogRoute(groupRoute)
+    const direct = isDirectCatalogRoute(groupRoute);
+    const datedCategories = direct
       ? catalog.categories.filter(
           (category) => category.id === catalog.initialCategoryId,
         )
       : catalog.categories;
     const groupFetchedAt = latestCategoryRetrieval(datedCategories, catalog.fetchedAt);
     const { spec: groupSpec, descriptor: describedGroup } =
-      await describe(groupRoute);
+      await describe(groupRoute, direct ? datedCategories[0] : undefined);
     pages.push({
       ...describedGroup,
       lastmod: groupFetchedAt.slice(0, 10),
@@ -174,7 +185,7 @@ export async function collectSitePageDescriptors({
         subcategoryLabel: sub.label,
       };
       const { spec: subSpec, descriptor: describedSub } =
-        await describe(subRoute);
+        await describe(subRoute, sub);
       pages.push({
         ...describedSub,
         lastmod: fetchedAt.slice(0, 10),
@@ -231,7 +242,7 @@ export async function collectSitePageDescriptors({
   // 5. Guide Index & Articles
   const guidePayloads = [menuPayload, { id: pagePayloadIds.guide, data: reference }];
   const describeGuide = (route) =>
-    describeRoute(route, siteUrl, { guideReference: reference });
+    describeRoute(route, siteUrl, { guideReference: reference, priceRenderedAt });
 
   const { spec: guideIndexSpec, descriptor: guideIndexDescriptor } =
     await describeGuide({ kind: "guide" });
@@ -248,6 +259,9 @@ export async function collectSitePageDescriptors({
       kind: "guide",
       guide: key,
     });
+    const lastmod = key === "rebar-weight-chart" && rebarWeightChart
+      ? rebarWeightChart.lastmod
+      : spec.lastmod;
     const datasetCategories = key === "rebar-weight-chart"
       ? snapshot.catalogs.find((catalog) => catalog.id === "rebar")?.categories.filter(
           (category) => reference.rebarTables.some((table) => table.id === category.id),
@@ -265,7 +279,7 @@ export async function collectSitePageDescriptors({
     const faqSchema = spec.faqs.length ? buildFaqJsonLd(spec.faqs) : "";
     pages.push({
       ...described,
-      lastmod: spec.lastmod,
+      lastmod,
       heroPreload: null,
       payloads: guidePayloads,
       organizationData: null,
@@ -275,7 +289,7 @@ export async function collectSitePageDescriptors({
         description: described.description,
         pageUrl: described.pageUrl,
         datePublished: spec.article.datePublished,
-        lastmod: spec.article.lastmod,
+        lastmod,
         siteUrl,
         image: spec.article.image,
       })}${datasetSchema}${faqSchema}`,

@@ -1,14 +1,20 @@
 import { readFile } from "node:fs/promises";
+import { siteConfig } from "../app/site-config.ts";
 import {
   assertCurrentBuildSnapshot,
   isProductionPagesBuild,
   PRICE_PUBLICATION_FILE,
+  readPublishedRebarWeightChart,
 } from "./lib/price-publication.mjs";
 import { generateStaticSite } from "./lib/prerender-pipeline.mjs";
 
 try {
-  const { pageCount, sitemapCount } = await generateStaticSite();
-  if (isProductionPagesBuild()) {
+  const isProduction = isProductionPagesBuild();
+  const publishedRebarWeightChart = isProduction
+    ? await readPublishedRebarWeightChart(siteConfig.siteUrl)
+    : undefined;
+  const { pageCount, sitemapCount } = await generateStaticSite({ publishedRebarWeightChart });
+  if (isProduction) {
     const marker = new URL(`../dist/${PRICE_PUBLICATION_FILE}`, import.meta.url);
     const { sha256 } = JSON.parse(await readFile(marker, "utf8"));
     await assertCurrentBuildSnapshot({ endpoint: process.env.PRICE_DATA_ENDPOINT.trim(), sha256 });

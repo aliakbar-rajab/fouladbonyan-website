@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { guidePageDefinitions } from "../../app/guide-page-data.ts";
 import { siteConfig } from "../../app/site-config.ts";
 import { buildGuideReference } from "../../app/steel-reference.ts";
 import {
@@ -57,6 +59,24 @@ export function modulePreloadsFor(manifest, source) {
   return files;
 }
 
+function dateRebarWeightChart(reference, fetchedAt, previous) {
+  const { rebarTables, rebarMillTable, ribbedPriceBridge } = reference;
+  const prices = ribbedPriceBridge && {
+    min: ribbedPriceBridge.min,
+    max: ribbedPriceBridge.max,
+    average: ribbedPriceBridge.average,
+    factoryCount: ribbedPriceBridge.factoryCount,
+    pricedFactoryCount: ribbedPriceBridge.pricedFactoryCount,
+  };
+  // An unchanged set of displayed prices and weights keeps its date across fetches.
+  const sha256 = createHash("sha256")
+    .update(JSON.stringify({ rebarTables, rebarMillTable, prices }))
+    .digest("hex");
+  const dataDate = previous?.sha256 === sha256 ? previous.lastmod : fetchedAt.slice(0, 10);
+  const editorialDate = guidePageDefinitions["rebar-weight-chart"].lastmod;
+  return { sha256, lastmod: dataDate > editorialDate ? dataDate : editorialDate };
+}
+
 /**
  * Pure virtual site compilation: primes the catalog caches from `snapshot`,
  * collects every page descriptor, renders all HTML documents and redirect
@@ -68,6 +88,8 @@ export async function compileStaticSite({
   snapshot,
   manifest = null,
   siteUrl = siteConfig.siteUrl,
+  priceRenderedAt = Date.now(),
+  publishedRebarWeightChart,
 }) {
   const menuCatalog = await buildMenuCatalog(snapshot);
   const overviewSummaries = buildOverviewSummaries(snapshot);
@@ -79,6 +101,7 @@ export async function compileStaticSite({
   });
 
   const reference = buildGuideReference(snapshot);
+  const rebarWeightChart = dateRebarWeightChart(reference, snapshot.fetchedAt, publishedRebarWeightChart);
 
   const { pages, rootLastmod, redirectRoutes, redirectsText } =
     await collectSitePageDescriptors({
@@ -87,6 +110,8 @@ export async function compileStaticSite({
       overviewSummaries,
       reference,
       siteUrl,
+      priceRenderedAt,
+      rebarWeightChart,
     });
 
   const files = new Map();
@@ -114,7 +139,8 @@ export async function compileStaticSite({
   });
   addVirtualFile(files, "sitemap.xml", sitemapXml);
   addVirtualFile(files, "_redirects", redirectsText);
-  addVirtualFile(files, PRICE_PUBLICATION_FILE, `${JSON.stringify(identifyPriceSnapshot(snapshot))}\n`);
+  const pricePublication = { ...identifyPriceSnapshot(snapshot), rebarWeightChart };
+  addVirtualFile(files, PRICE_PUBLICATION_FILE, `${JSON.stringify(pricePublication)}\n`);
 
   const renderedRedirects = redirectRoutes.map((redirect) => {
     const relPath = htmlOutputPath(redirect.fromPath);
@@ -181,6 +207,7 @@ export async function generateStaticSite({
   distDir = resolve(import.meta.dirname, "..", "..", "dist"),
   dataDir = resolve(import.meta.dirname, "..", "..", "app", "data"),
   siteUrl = siteConfig.siteUrl,
+  publishedRebarWeightChart,
   readTemplate = () => readFile(resolve(distDir, "index.html"), "utf8"),
   readSnapshot = async () =>
     JSON.parse(await readFile(resolve(dataDir, "catalog-prices.json"), "utf8")),
@@ -198,6 +225,7 @@ export async function generateStaticSite({
     snapshot,
     manifest,
     siteUrl,
+    publishedRebarWeightChart,
   });
 
   const result = await writeSite(distDir, compiled);

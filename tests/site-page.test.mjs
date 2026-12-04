@@ -71,7 +71,10 @@ afterEach(cleanup);
 
 test("the browser builds the same root element the build rendered, for every page", async () => {
   for (const page of pages) {
-    const hydrated = await loadPageElement(browserRouteOf(page), { guideReference: reference });
+    const hydrated = await loadPageElement(browserRouteOf(page), {
+      guideReference: reference,
+      priceRenderedAt: Number(datasetFrom(page.rootAttributes).priceRenderedAt ?? 0),
+    });
     assert.equal(hydrated.type, page.rootElement.type, `${page.pageUrl} root component`);
     assert.deepEqual(hydrated.props, page.rootElement.props, `${page.pageUrl} root props`);
   }

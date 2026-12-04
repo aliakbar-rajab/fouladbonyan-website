@@ -667,6 +667,7 @@ test("guide pages emit Article structured data with factual publication and modi
     "guide/ipe-vs-hash-beam/index.html",
     "guide/units-and-quote-specs/index.html",
   ];
+  const { rebarWeightChart } = JSON.parse(await readCompiled("price-snapshot.json"));
 
   for (const pagePath of guidePages) {
     const html = await readCompiled(pagePath);
@@ -682,7 +683,7 @@ test("guide pages emit Article structured data with factual publication and modi
     );
     const expectedLastmod =
       pagePath === "guide/rebar-weight-chart/index.html"
-        ? "2026-11-21"
+        ? rebarWeightChart.lastmod
         : "2026-08-17";
     assert.match(
       html,

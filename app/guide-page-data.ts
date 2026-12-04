@@ -7,9 +7,8 @@
  * on them is derived from app/data/*.json or from the weight formula in
  * catalog-behavior.mjs — see steel-reference.ts.
  *
- * `lastmod` is the date the *copy* was last written, not the build date: the
- * tables move with the price snapshots, but the editorial content does not, and
- * a sitemap date that changes on every build is a date Google learns to ignore.
+ * `lastmod` records editorial changes. The prerender also tracks material price
+ * and table changes for the rebar weight chart.
  */
 export type GuidePageKey =
   | "rebar-weight-chart"
@@ -95,7 +94,7 @@ export const guidePageDefinitions: Record<GuidePageKey, GuidePageDefinition> = {
     seoDescription:
       "جدول کامل وزن میلگرد ۸، ۱۰، ۱۲، ۱۴، ۱۶، ۱۸ تا ۴۰ در شاخه ۱۲ متری بر اساس جدول اشتال و مقایسه وزن میلگرد ذوب‌آهن، میانه، نیشابور و کویر + ماشین‌حساب آنلاین وزن.",
     publishedAt: GUIDE_PUBLISHED_ON,
-    lastmod: "2026-11-21",
+    lastmod: "2026-12-04",
     imagePath: "/categories/hero-rebar-1280.jpg",
     faqs: REBAR_WEIGHT_FAQS,
     hasDataset: true,

@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import App from "./App";
+import { PriceRenderTime } from "./price-render-time";
 import type { SiteRoute } from "./site-route";
 import type { GuideReference } from "./steel-reference";
 
@@ -113,7 +114,11 @@ export function pageElement(
 /** `pageElement`, after loading whatever page component the route needs. */
 export async function loadPageElement(
   route: SiteRoute,
-  options: { guideReference?: GuideReference | null } = {},
+  { guideReference, priceRenderedAt = 0 }: {
+    guideReference?: GuideReference | null;
+    priceRenderedAt?: number;
+  } = {},
 ): Promise<ReactElement> {
-  return pageElement(route, { ...options, pages: await loadRoutePages(route) });
+  const content = pageElement(route, { guideReference, pages: await loadRoutePages(route) });
+  return <PriceRenderTime value={priceRenderedAt}>{content}</PriceRenderTime>;
 }

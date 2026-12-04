@@ -18,7 +18,8 @@ test("F10: editorial guide pages exist with unique metadata, prerendered content
     ...guidePageKeys.map((key) => ({
       path: `guide/${key}/index.html`,
       url: `https://fouladbonyan.com/guide/${key}/`,
-      rootAttributes: `data-page="guide" data-guide="${key}"`,
+      rootAttributes: `data-page="guide" data-guide="${key}"` +
+        (key === "rebar-weight-chart" ? ' data-price-rendered-at="\\d+"' : ""),
       seoTitle: guidePageDefinitions[key].seoTitle,
       seoDescription: guidePageDefinitions[key].seoDescription,
       h1: guidePageDefinitions[key].title,

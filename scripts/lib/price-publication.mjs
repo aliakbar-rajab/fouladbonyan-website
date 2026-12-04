@@ -16,6 +16,25 @@ export function identifyPriceSnapshot(snapshot) {
   };
 }
 
+export async function readPublishedRebarWeightChart(siteUrl) {
+  try {
+    const response = await fetch(new URL(`/${PRICE_PUBLICATION_FILE}`, siteUrl), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(3_000),
+    });
+    if (!response.ok) return;
+    const { rebarWeightChart } = await response.json();
+    if (
+      /^[a-f0-9]{64}$/.test(rebarWeightChart?.sha256) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(rebarWeightChart?.lastmod)
+    ) {
+      return rebarWeightChart;
+    }
+  } catch (error) {
+    console.warn(`Could not read the deployed rebar weight guide date: ${error.message}`);
+  }
+}
+
 export async function assertCurrentBuildSnapshot({ endpoint, sha256, fetchImpl = fetch }) {
   const response = await fetchImpl(new URL(BUILD_CATALOG_PATH, endpoint), {
     method: "HEAD",

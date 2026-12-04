@@ -16,7 +16,7 @@
  */
 import { calculateRebarWeight } from "./catalog-behavior.mjs";
 import { formatCatalogFetchedAt } from "./catalog-presentation";
-import { categoryPricing } from "./catalog-pricing.mjs";
+import { categoryPricing, countPricedFactories } from "./catalog-pricing.mjs";
 import { subcategoryHref } from "./category-meta";
 import { parsePersianNumber } from "./persian-numbers.mjs";
 import type {
@@ -68,6 +68,7 @@ export type RebarPriceBridge = {
   max: number;
   average: number;
   factoryCount: number;
+  pricedFactoryCount: number;
 };
 
 export type BeamWeightRow = {
@@ -490,7 +491,8 @@ function buildRebarPriceBridge(
     min: pricing.min,
     max: pricing.max,
     average: pricing.average,
-    factoryCount: ribbed.filters.factories.length,
+    factoryCount: ribbed.factories.length,
+    pricedFactoryCount: countPricedFactories(ribbed),
   };
 }
 

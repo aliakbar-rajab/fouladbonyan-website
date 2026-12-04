@@ -2,7 +2,7 @@ import { QUOTE_FORM_HREF } from "../site-route";
 import { toPersianDigits } from "../persian-numbers.mjs";
 import { guidePageUrl, REBAR_WEIGHT_FAQS } from "../guide-page-data";
 import { RebarWeightCalculator } from "../RebarWeightCalculator";
-import { formatCatalogFetchedAt } from "../catalog-presentation";
+import { CatalogFreshnessNotice } from "../CatalogFreshnessNotice";
 import type { GuideReference } from "../steel-reference";
 import { GuideTableWrap } from "./GuideShared";
 import { fa, faFixed, list } from "./guide-helpers";
@@ -75,7 +75,7 @@ export function RebarWeightGuide({ reference }: { reference: GuideReference }) {
           {ribbedPriceBridge ? (
             <>
               <p>
-                {`قیمت میلگرد آجدار از ${fa(ribbedPriceBridge.factoryCount)} کارخانه در بازه `}
+                {`قیمت عددی میلگرد آجدار برای ${fa(ribbedPriceBridge.pricedFactoryCount)} کارخانه از ${fa(ribbedPriceBridge.factoryCount)} کارخانهٔ کاتالوگ منتشر شده و در بازهٔ `}
                 <b>{fa(ribbedPriceBridge.min)}</b>
                 {" تا "}
                 <b>{fa(ribbedPriceBridge.max)}</b>
@@ -84,14 +84,10 @@ export function RebarWeightGuide({ reference }: { reference: GuideReference }) {
               <p>
                 {`میانگین قیمت میلگرد آجدار: ${fa(ribbedPriceBridge.average)} تومان/کیلوگرم (بدون ارزش افزوده).`}
               </p>
-              <p>
-                {ribbedPriceBridge.carriedForward
-                  ? "قیمت‌ها از آخرین دریافت موفق هستند: "
-                  : "زمان دریافت قیمت‌ها: "}
-                <time dateTime={ribbedPriceBridge.fetchedAt}>
-                  {formatCatalogFetchedAt(ribbedPriceBridge.fetchedAt)}
-                </time>
-              </p>
+              <CatalogFreshnessNotice
+                fetchedAt={ribbedPriceBridge.fetchedAt}
+                carriedForward={ribbedPriceBridge.carriedForward}
+              />
             </>
           ) : (
             <p>
@@ -155,7 +151,7 @@ export function RebarWeightGuide({ reference }: { reference: GuideReference }) {
             </table>
           </GuideTableWrap>
           <div className="inline-actions">
-            <a href="/rebar/ribbed/">مقایسه قیمت میلگرد آجدار ۲۷ کارخانه</a>
+            <a href="/rebar/ribbed/">مقایسه قیمت‌های منتشرشده میلگرد آجدار</a>
           </div>
         </section>
       ) : null}

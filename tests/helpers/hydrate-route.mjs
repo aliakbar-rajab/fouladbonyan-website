@@ -126,7 +126,10 @@ export async function hydrateRoute(route = "") {
         pathname: window.location.pathname,
         dataset: root.dataset,
       }),
-      { guideReference: readJsonScript(pagePayloadIds.guide) },
+      {
+        guideReference: readJsonScript(pagePayloadIds.guide),
+        priceRenderedAt: Number(root.dataset.priceRenderedAt ?? 0),
+      },
     );
 
     reactRoot = hydrateRoot(root, element, {

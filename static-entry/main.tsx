@@ -85,7 +85,10 @@ async function resolveContent() {
     route.kind === "guide" && !guideReference
       ? buildGuideReference(await loadCatalogSnapshot())
       : guideReference;
-  return loadPageElement(route, { guideReference: reference });
+  return loadPageElement(route, {
+    guideReference: reference,
+    priceRenderedAt: Number(rootElement.dataset.priceRenderedAt ?? 0),
+  });
 }
 
 async function mount() {

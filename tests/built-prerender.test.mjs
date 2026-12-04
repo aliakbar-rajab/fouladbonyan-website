@@ -73,7 +73,7 @@ test("prerendered SSG HTML contains complete meaningful content before JavaScrip
     const catHtml = await readCompiled(`${group.id}/index.html`);
     assert.match(
       catHtml,
-      new RegExp(`<div id="root" data-initial-category="${group.id}">[\\s\\S]+<\\/div>`),
+      new RegExp(`<div id="root" data-initial-category="${group.id}" data-price-rendered-at="\\d+">[\\s\\S]+<\\/div>`),
       `${group.id} #root must be prerendered with content`,
     );
     const expectedHero = pageHero({ kind: "catalog", category: group.id });
